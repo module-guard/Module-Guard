@@ -120,6 +120,8 @@ test("module page: README, interface, security badge, versions and a new version
   await expect(
     page.getByRole("row").filter({ hasText: "enabled" }),
   ).toContainText("true");
+  // 입력·출력은 한 화면의 두 탭이다(pen.dev 디자인). 출력은 "출력" 탭에서 본다.
+  await page.getByRole("button", { name: /^출력/ }).click();
   await expect(
     page.getByRole("row").filter({ hasText: "The id" }),
   ).toBeVisible();

@@ -23,6 +23,7 @@ import { buttonVariants } from "./ui/button";
 import { Card, StatTile } from "./ui/card";
 import { SeverityDonut, SeverityStackBar, type Counts } from "./ui/charts";
 import { Drawer } from "./ui/drawer";
+import { Segmented } from "./ui/segmented";
 import { EmptyState } from "./ui/states";
 
 type Detail = components["schemas"]["RepositoryDetail"];
@@ -57,60 +58,105 @@ const counts = (s: components["schemas"]["FindingSummary"]): Counts => ({
 const th = "whitespace-nowrap bg-canvas px-4 py-3 text-left text-13 font-semibold text-ink-3";
 const td = "border-t border-line px-4 py-3 align-top text-13";
 
-function Interface({ version }: { version: Version }) {
+const typeHead = (t?: string | null) => (t || "any").trim().split(/[(\s]/)[0] || "any";
+function Interface({ version, useHref }: { version: Version; useHref: string }) {
   const variables = version.variables as Variable[] | null;
   const outputs = version.outputs as Variable[] | null;
+  const [tab, setTab] = useState<"in" | "out">("in");
+  const [q, setQ] = useState("");
+  const [mode, setMode] = useState<"" | "required" | "optional">("");
   if (variables == null || outputs == null)
     return <EmptyState title="이 버전에서는 입력·출력 정보를 읽지 못했습니다." />;
   const required = variables.filter((v) => v.required).length;
+  const types = [...variables.reduce((m, v) => m.set(typeHead(v.type), (m.get(typeHead(v.type)) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
+  const typeMax = Math.max(1, ...types.map(([, n]) => n));
+  const match = (x: Variable) => !q || `${x.name} ${x.description ?? ""}`.toLowerCase().includes(q.toLowerCase());
+  const ins = variables.filter((v) => match(v) && (!mode || (mode === "required" ? v.required : !v.required)));
+  const outs = outputs.filter(match);
+  const field = "h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14";
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatTile label="입력 변수" value={variables.length} sub={`필수 ${required}개 · 선택 ${variables.length - required}개`} />
-        <StatTile label="출력" value={outputs.length} />
-        <StatTile label="민감 값" value={variables.filter((v) => v.sensitive).length} sub="sensitive 로 표시된 변수" />
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-24 font-bold">입력·출력</h2>
+          <p className="mt-1 text-14 text-ink-2">이 모듈이 받는 변수와 내보내는 값을 검색하고 비교합니다.</p>
+        </div>
+        <Link href={useHref} className={buttonVariants()}><Code2 aria-hidden /> 사용하기로 이동</Link>
       </div>
-      <section>
-        <h2 className="mb-3 text-16 font-semibold">입력 <span className="font-normal tabular-nums text-ink-3">{variables.length}</span></h2>
-        {variables.length ? (
-          <div className="overflow-x-auto rounded-r10 border border-line bg-surface">
-            <table className="w-full border-collapse">
-              <thead><tr>{["이름", "타입", "기본값", "설명"].map((x) => <th key={x} className={th}>{x}</th>)}</tr></thead>
-              <tbody>
-                {variables.map((v) => (
-                  <tr key={v.name}>
-                    <td className={td}>
-                      <code className="text-13">{v.name}</code>
-                      {v.required && <span className="ml-2 inline-flex h-6 items-center rounded-full bg-brand-soft px-2 text-12 font-semibold text-brand-text">필수</span>}
-                    </td>
-                    <td className={td}><code className="block max-w-56 truncate text-12" title={v.type || undefined}>{v.type || "—"}</code></td>
-                    <td className={td}><code className="block max-w-48 truncate text-12" title={v.default || undefined}>{v.required ? "—" : (v.default ?? "—")}</code></td>
-                    <td className={`${td} min-w-64 text-ink-2`}>{v.description}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <Segmented
+        label="입력·출력"
+        value={tab}
+        onChange={(v) => { setTab(v); setQ(""); setMode(""); }}
+        options={[{ value: "in", label: `입력 ${variables.length}` }, { value: "out", label: `출력 ${outputs.length}` }]}
+      />
+      {tab === "in" && variables.length > 0 && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card title={`입력 ${variables.length}개 중 필수는 ${required}개입니다`} desc="필수/선택 비율">
+            <ul className="mb-2 flex gap-4 text-13 text-ink-2">
+              <li className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm bg-brand" />필수 <b className="tabular-nums">{required}</b></li>
+              <li className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm bg-line-strong" />선택 <b className="tabular-nums">{variables.length - required}</b></li>
+            </ul>
+            <div role="img" aria-label={`필수 ${required}, 선택 ${variables.length - required}`} className="flex h-3 overflow-hidden rounded-full bg-line-strong">
+              <i className="block bg-brand" style={{ width: `${(required / variables.length) * 100}%` }} />
+            </div>
+            <p className="mt-2 text-13 text-ink-3">필수 입력 {((required / variables.length) * 100).toFixed(1)}%</p>
+          </Card>
+          <Card title="변수 타입 분포" desc="타입 첫 단어 기준 · 클라이언트 집계">
+            <ul className="space-y-2">
+              {types.slice(0, 6).map(([t, n]) => (
+                <li key={t} className="grid grid-cols-[5rem_minmax(0,1fr)_2.5rem] items-center gap-3 text-13">
+                  <code className="text-12">{t}</code>
+                  <span className="h-2.5 overflow-hidden rounded-full bg-line"><i className="block h-full rounded-full bg-brand" style={{ width: `${(n / typeMax) * 100}%` }} /></span>
+                  <b className="text-right tabular-nums">{n}</b>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+      )}
+      <div className="rounded-r10 border border-line bg-surface">
+        <div className="flex flex-wrap items-center gap-2 p-3">
+          <input aria-label="변수·출력 검색" placeholder="검색어를 입력하세요" value={q} onChange={(e) => setQ(e.target.value)} className={`${field} min-w-0 flex-[1_1_12rem]`} />
+          {tab === "in" && (
+            <select aria-label="필수 여부" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)} className={field}>
+              <option value="">전체</option>
+              <option value="required">필수</option>
+              <option value="optional">선택</option>
+            </select>
+          )}
+          <span className="ml-auto text-13 text-ink-3">{tab === "in" ? `${variables.length}개 중 ${ins.length}개` : `${outputs.length}개 중 ${outs.length}개`}</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse">
+            <thead><tr>{(tab === "in" ? ["이름", "타입", "기본값", "설명"] : ["이름", "설명"]).map((x) => <th key={x} className={th}>{x}</th>)}</tr></thead>
+            <tbody>
+              {tab === "in"
+                ? ins.map((v) => (
+                    <tr key={v.name}>
+                      <td className={td}>
+                        <code className="text-13">{v.name}</code>
+                        {v.required && <span className="ml-2 inline-flex h-6 items-center rounded-full bg-brand-soft px-2 text-12 font-semibold text-brand-text">필수</span>}
+                      </td>
+                      <td className={td}><code className="block max-w-56 truncate text-12" title={v.type || undefined}>{v.type || "—"}</code></td>
+                      <td className={td}><code className="block max-w-48 truncate text-12" title={v.default || undefined}>{v.required ? "—" : (v.default ?? "—")}</code></td>
+                      <td className={`${td} min-w-64 text-ink-2`}>{v.description}</td>
+                    </tr>
+                  ))
+                : outs.map((o) => (
+                    <tr key={o.name}>
+                      <td className={td}><code className="text-13">{o.name}</code></td>
+                      <td className={`${td} text-ink-2`}>{o.description}</td>
+                    </tr>
+                  ))}
+            </tbody>
+          </table>
+        </div>
+        {(tab === "in" ? !ins.length : !outs.length) && (
+          <div className="p-4">
+            <EmptyState title={q || mode ? "일치하는 항목이 없습니다" : tab === "in" ? "입력 변수가 없습니다." : "출력이 없습니다."} desc={q || mode ? "검색어를 줄이거나 필터를 해제해 보세요." : undefined} />
           </div>
-        ) : <EmptyState title="입력 변수가 없습니다." />}
-      </section>
-      <section>
-        <h2 className="mb-3 text-16 font-semibold">출력 <span className="font-normal tabular-nums text-ink-3">{outputs.length}</span></h2>
-        {outputs.length ? (
-          <div className="overflow-x-auto rounded-r10 border border-line bg-surface">
-            <table className="w-full border-collapse">
-              <thead><tr>{["이름", "설명"].map((x) => <th key={x} className={th}>{x}</th>)}</tr></thead>
-              <tbody>
-                {outputs.map((o) => (
-                  <tr key={o.name}>
-                    <td className={td}><code className="text-13">{o.name}</code></td>
-                    <td className={`${td} text-ink-2`}>{o.description}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : <EmptyState title="출력이 없습니다." />}
-      </section>
+        )}
+      </div>
     </div>
   );
 }
@@ -447,7 +493,7 @@ export function ModulePage({ owner, name }: { owner: string; name: string }) {
           versions={d.versions.map((item) => item.version).filter((x): x is string => x !== null)}
         />
       ) : group === "use" ? (
-        <Interface version={v} />
+        <Interface version={v} useHref={href("use")} />
       ) : group === "security" ? (
         <Security base={base} version={v} />
       ) : (

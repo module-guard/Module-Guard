@@ -140,29 +140,33 @@ function VisibilitySetting({
           {error}
         </p>
       )}
-      <Button
-        type="button"
-        variant="outline"
-        className="mt-4"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          setError("");
-          try {
-            await api.PATCH("/api/repositories/{name}", {
-              params: { path: { name: detail.name } },
-              body: { visibility: next },
-            });
-            reload();
-          } catch (e) {
-            setError(message(e, "바꾸지 못했습니다."));
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        {isPublic ? "비공개로 바꾸기" : "공개로 바꾸기"}
-      </Button>
+      <div className="mt-4 flex items-center gap-3">
+        <button
+          type="button"
+          aria-pressed={isPublic}
+          aria-label={isPublic ? "비공개로 바꾸기" : "공개로 바꾸기"}
+          disabled={busy}
+          className={`flex h-6 w-11 shrink-0 items-center rounded-full p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-50 ${isPublic ? "justify-end bg-brand" : "justify-start bg-line-strong"}`}
+          onClick={async () => {
+            setBusy(true);
+            setError("");
+            try {
+              await api.PATCH("/api/repositories/{name}", {
+                params: { path: { name: detail.name } },
+                body: { visibility: next },
+              });
+              reload();
+            } catch (e) {
+              setError(message(e, "바꾸지 못했습니다."));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <span aria-hidden className="h-4 w-4 rounded-full bg-white" />
+        </button>
+        <span className="text-14 text-ink">{isPublic ? "공개 · 누구나 탐색에서 찾아 볼 수 있습니다" : "비공개 · 나만 볼 수 있습니다"}</span>
+      </div>
     </Section>
   );
 }
