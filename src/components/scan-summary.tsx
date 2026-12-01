@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { CheckCircle2, ChevronRight, CircleDashed, CircleX, FileX, FileCheck2, Link2Off, Loader, Package, SkipForward, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Scan } from "./live-shared";
@@ -34,10 +35,13 @@ const look: Record<string, { box: string; Icon: typeof CheckCircle2; word: strin
   PENDING: { box: "hatch", Icon: CircleDashed, word: "대기" },
 };
 
-/** pen.dev PipelineStep ×8. 단계를 누르면 해당 탭으로 이동한다(탭이 있는 단계만). */
+/** pen.dev PipelineStep ×8. 단계를 누르면 해당 탭으로 이동한다(탭이 있는 단계만).
+ * 모바일(390)에서는 세로 목록으로 앞 4단계만 보이고 나머지는 "외 N단계 (펼치기)"로 연다. */
 export function Pipeline({ scan, onOpenTab }: { scan: Scan; onOpenTab: (tab: number) => void }) {
+  const [all, setAll] = useState(false);
   return (
-    <ol aria-label="분석 파이프라인" className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:flex xl:items-stretch">
+    <>
+    <ol aria-label="분석 파이프라인" className="grid grid-cols-1 gap-2 sm:grid-cols-4 xl:flex xl:items-stretch">
       {stageNames.map(([key, label, tab], i) => {
         const status = stageStatus(scan, key);
         const { box, Icon, word } = look[status] ?? look.PENDING;
@@ -49,7 +53,7 @@ export function Pipeline({ scan, onOpenTab }: { scan: Scan; onOpenTab: (tab: num
           </>
         );
         return (
-          <li key={key} className="flex flex-1 items-center gap-1">
+          <li key={key} className={cn("flex flex-1 items-center gap-1", i >= 4 && !all && "max-sm:hidden")}>
             {tab ? (
               <button type="button" onClick={() => onOpenTab(tab)} className={cn("min-w-0 flex-1 rounded-r10 p-3 text-left", box)}>{inner}</button>
             ) : (
@@ -60,6 +64,12 @@ export function Pipeline({ scan, onOpenTab }: { scan: Scan; onOpenTab: (tab: num
         );
       })}
     </ol>
+    {!all && (
+      <button type="button" onClick={() => setAll(true)} className="mt-1 text-13 font-semibold text-brand-text sm:hidden">
+        … 외 {stageNames.length - 4}단계 (펼치기)
+      </button>
+    )}
+    </>
   );
 }
 
@@ -85,7 +95,7 @@ export function SummaryOverview({ scan: s, onOpenTab }: { scan: Scan; onOpenTab:
         <p className="mt-1 text-13 text-ink-3">분석 파이프라인 · 단계를 누르면 해당 탭으로 이동합니다</p>
       </section>
       {a && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <StatTile icon={<FileCheck2 size={16} aria-hidden />} label="분석 성공 파일" value={parsed} sub="Terraform 파일 기준" />
           <StatTile icon={<FileX size={16} aria-hidden />} label="분석 실패 파일" value={failed} sub="구문 오류·크기 제한" />
           <StatTile icon={<Link2Off size={16} aria-hidden />} label="미해결 참조" value={a.unresolved_references} sub="의존 대상을 확인하지 못함" />

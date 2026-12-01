@@ -25,7 +25,7 @@ import {
 import { StatTile } from "./ui/card";
 import { Notice } from "./scan-visuals";
 import { Accordion } from "./ui/accordion";
-import { stageNames, stageStatus, SummaryOverview } from "./scan-summary";
+import { Pipeline, pipelineSentence, SummaryOverview } from "./scan-summary";
 import { FindingsTab, DependenciesTab, FlowsTab, SupplyOverview } from "./analysis-tabs";
 import {
   AnalysisCoverage,
@@ -261,24 +261,17 @@ export function ScanResult({ id }: { id: string }) {
   );
 }
 function Progress({ scan: s }: { scan: Scan }) {
-  const stages = stageNames.map(([key, label]) => ({
-    key,
-    label,
-    status: stageStatus(s, key),
-  }));
-  const grid = (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {stages.map(({ key, label, status }) => (
-        <div key={key} className="rounded-r10 border border-line bg-surface p-3">
-          <p className="mb-2 text-13 font-semibold text-ink">{label}</p>
-          <Badge value={status} />
-        </div>
-      ))}
-    </div>
-  );
   // 진행 중일 때만 보여 준다. 끝난 뒤에는 요약 탭의 파이프라인이 대신한다.
   if (["COMPLETED", "FAILED"].includes(s.status)) return null;
-  return <Panel title="분석 진행">{grid}</Panel>;
+  return (
+    <section aria-label="분석 진행" className="my-4 space-y-3 rounded-r10 border border-line bg-surface p-4">
+      <div>
+        <h2 className="text-16 font-semibold">분석 진행 · {pipelineSentence(s)}</h2>
+        <p className="mt-1 text-13 text-ink-3">8단계 파이프라인 (Terraform은 실행하지 않습니다)</p>
+      </div>
+      <Pipeline scan={s} onOpenTab={() => undefined} />
+    </section>
+  );
 }
 const stageWords: Record<string, string> = {
   parse: "Terraform 코드",

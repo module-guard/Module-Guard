@@ -42,51 +42,62 @@ export function Heatmap({ rows, cols, cell, onCell, rowLabel = "규칙", colLabe
   );
 }
 
-export type SankeyLink = { from: string; to: string; value: number; kind: "normal" | "source" | "opaque" };
+export type SankeyLink = { from: string; to: string; value: number; kind: "normal" | "source" | "opaque"; col?: 0 | 1 };
 const kindColor = { normal: "#DDD8FF", source: "#F7DDC4", opaque: "#CBD2E1" } as const;
 
-/** 두 열 Sankey: 띠 굵기 = 흐름 수. 외부 불투명·해석 불가는 회색 띠와 빗금 노드로 남긴다. */
+/** N열 Sankey(2~3열). 띠 굵기 = 흐름 수. 열 c 의 노드는 col=c 인 링크의 from, col=c-1 인 링크의 to 다.
+ * 외부 불투명·해석 불가는 회색 띠와 빗금 노드로 남긴다. 노드 높이는 흐름당 최대 UNIT px. */
 export function Sankey({ links, onNode, width = 900 }: { links: SankeyLink[]; onNode?: (name: string, side: "from" | "to") => void; width?: number }) {
-  const total = links.reduce((a, l) => a + l.value, 0);
+  const total = links.filter((l) => (l.col ?? 0) === 0).reduce((a, l) => a + l.value, 0);
   if (!total) return null;
-  const NW = 200, GAP = 10, pad = 8, UNIT = 36;
-  const side = (key: "from" | "to") => {
+  const cols = Math.max(...links.map((l) => (l.col ?? 0) + 2));
+  const NW = 190, GAP = 10, pad = 8, UNIT = 36;
+  const place = (c: number) => {
+    // 첫 열은 나가는 링크의 합계, 그 뒤 열은 들어오는 링크의 합계가 노드 크기다.
     const m = new Map<string, number>();
-    for (const l of links) m.set(l[key], (m.get(l[key]) ?? 0) + l.value);
-    const names = [...m.keys()].sort((a, b) => m.get(b)! - m.get(a)!).slice(0, 10);
-    // 노드 높이는 흐름 수에 비례하되 한 흐름당 UNIT(px)을 넘지 않게 한다. 흐름이 적을 때 노드가 화면을 덮지 않게.
-    const unit = Math.min(UNIT, (360 - pad * 2 - GAP * (names.length - 1)) / total);
+    for (const l of links) {
+      const lc = l.col ?? 0;
+      if (c === 0 ? lc === 0 : lc === c - 1) {
+        const key = c === 0 ? l.from : l.to;
+        m.set(key, (m.get(key) ?? 0) + l.value);
+      }
+    }
+    const names = [...m.keys()].sort((x, y) => m.get(y)! - m.get(x)!).slice(0, 10);
+    const unit = Math.min(UNIT, (360 - pad * 2 - GAP * Math.max(0, names.length - 1)) / total);
     let y = pad;
-    return new Map(names.map((n) => { const h = Math.max(24, m.get(n)! * unit); const r = { y, h, v: m.get(n)!, used: 0 }; y += h + GAP; return [n, r]; }));
+    return new Map(names.map((n) => { const h = Math.max(24, m.get(n)! * unit); const r = { y, h, v: m.get(n)!, outUsed: 0, inUsed: 0 }; y += h + GAP; return [n, r]; }));
   };
-  const L = side("from"), R = side("to");
-  const H = Math.max(...[...L.values(), ...R.values()].map((b) => b.y + b.h)) + pad;
-  const x2 = width - NW;
+  const columns = Array.from({ length: cols }, (_, c) => place(c));
+  const H = Math.max(...columns.flatMap((m) => [...m.values()].map((b) => b.y + b.h))) + pad;
+  const xAt = (c: number) => (c * (width - NW)) / (cols - 1);
   const hatch = (n: string) => /불투명|해석 불가/.test(n);
-  const node = (name: string, b: { y: number; h: number; v: number }, x: number, s: "from" | "to") => (
-    <g key={s + name} transform={`translate(${x},${b.y})`} role={onNode ? "button" : undefined} tabIndex={onNode ? 0 : undefined} aria-label={`${name} ${b.v}`}
-      onClick={() => onNode?.(name, s)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onNode?.(name, s)} className={onNode ? "cursor-pointer outline-none focus-visible:[&>rect]:stroke-navy" : ""}>
-      <rect width={NW} height={b.h} rx={6} fill={hatch(name) ? "url(#hatch)" : name.startsWith("data.") ? "#C2410C" : name.startsWith("output") ? "#047857" : "#6D5DFB"} />
-      <text x={NW / 2} y={b.h / 2} dy="0.35em" textAnchor="middle" fontSize={12} fontWeight={600} fill={hatch(name) ? "#15234A" : "#fff"}>{`${name.length > 24 ? name.slice(0, 23) + "…" : name} (${b.v})`}</text>
-    </g>
-  );
+  const node = (name: string, b: { y: number; h: number; v: number }, c: number) => {
+    const side = c === cols - 1 ? "to" : "from";
+    return (
+      <g key={`${c}:${name}`} transform={`translate(${xAt(c)},${b.y})`} role={onNode ? "button" : undefined} tabIndex={onNode ? 0 : undefined} aria-label={`${name} ${b.v}`}
+        onClick={() => onNode?.(name, side)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onNode?.(name, side)} className={onNode ? "cursor-pointer outline-none focus-visible:[&>rect]:stroke-navy" : ""}>
+        <rect width={NW} height={b.h} rx={6} fill={hatch(name) ? "url(#hatch)" : name.startsWith("data.") ? "#C2410C" : name.startsWith("output") ? "#047857" : c === 1 ? "#5443DB" : "#6D5DFB"} />
+        <text x={NW / 2} y={b.h / 2} dy="0.35em" textAnchor="middle" fontSize={12} fontWeight={600} fill={hatch(name) ? "#15234A" : "#fff"}>{`${name.length > 24 ? name.slice(0, 23) + "…" : name} (${b.v})`}</text>
+      </g>
+    );
+  };
   return (
-    <svg viewBox={`0 0 ${width} ${H}`} role="img" aria-label={`흐름 Sankey: ${[...L.keys()].join(", ")} → ${[...R.keys()].join(", ")}`} className="h-auto w-full max-w-full">
+    <svg viewBox={`0 0 ${width} ${H}`} role="img" aria-label={`흐름 Sankey: ${[...columns[0].keys()].join(", ")} → … → ${[...columns[cols - 1].keys()].join(", ")}`} className="h-auto w-full max-w-full">
       <defs>
         <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#F8FAFC" /><rect width="4" height="8" fill="#E2E8F0" /></pattern>
       </defs>
       {links.map((l, i) => {
-        const a = L.get(l.from), b = R.get(l.to);
+        const c = l.col ?? 0;
+        const a = columns[c].get(l.from), b = columns[c + 1].get(l.to);
         if (!a || !b) return null;
         const t = Math.max(2, (l.value / a.v) * a.h);
         const t2 = Math.max(2, (l.value / b.v) * b.h);
-        const y1 = a.y + a.used, y2 = b.y + b.used;
-        a.used += t; b.used += t2;
-        const xa = NW, xb = x2, mx = (xa + xb) / 2;
+        const y1 = a.y + a.outUsed, y2 = b.y + b.inUsed;
+        a.outUsed += t; b.inUsed += t2;
+        const xa = xAt(c) + NW, xb = xAt(c + 1), mx = (xa + xb) / 2;
         return <path key={i} d={`M${xa},${y1} C${mx},${y1} ${mx},${y2} ${xb},${y2} L${xb},${y2 + t2} C${mx},${y2 + t2} ${mx},${y1 + t} ${xa},${y1 + t} Z`} fill={kindColor[l.kind]} opacity={0.85}><title>{`${l.from} → ${l.to}: ${l.value}`}</title></path>;
       })}
-      {[...L].map(([n, b]) => node(n, b, 0, "from"))}
-      {[...R].map(([n, b]) => node(n, b, x2, "to"))}
+      {columns.flatMap((m, c) => [...m].map(([n, b]) => node(n, b, c)))}
     </svg>
   );
 }
