@@ -92,7 +92,8 @@ test("demo scenario 1-7 in one flow", async ({ page }, info) => {
     await expect(page).toHaveURL(new RegExp(`/@${MIRROR}/${VPC}$`));
     await expect(page.locator(".markdown h1").first()).toBeVisible();
     const tabs = page.getByRole("navigation", { name: "모듈 탭" });
-    await tabs.getByRole("link", { name: "입력·출력" }).click();
+    await tabs.getByRole("link", { name: "사용하기" }).click();
+    await page.getByRole("link", { name: "입력·출력" }).click();
     await expect(
       page.getByRole("cell", { name: "cidr", exact: true }),
     ).toBeVisible();

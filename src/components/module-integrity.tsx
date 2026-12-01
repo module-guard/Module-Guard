@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ChevronRight, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
 import { api, unwrap } from "@/api/client";
 import { useApi } from "@/api/hooks";
 import type { components } from "@/api/generated/schema";
@@ -14,19 +15,40 @@ const labels = {
 
 export function IntegrityBadge({ info }: { info?: Info }) {
   return (
-    <span className="text-xs text-slate-500">
+    <span className="text-13 text-ink-3">
       무결성: {labels[info?.integrity_status || "UNVERIFIED"]}
     </span>
+  );
+}
+
+const chipTone = {
+  VERIFIED: ["bg-ok-bg text-ok-fg", ShieldCheck],
+  MISMATCH: ["bg-sev-critical-bg text-sev-critical-fg", ShieldAlert],
+  ERROR: ["bg-sev-critical-bg text-sev-critical-fg", ShieldAlert],
+  UNVERIFIED: ["bg-sev-info-bg text-sev-info-fg", ShieldQuestion],
+} as const;
+
+/** 헤더의 무결성 칩. 누르면 Drawer가 열린다(원본 해시·파일별 해시·다시 검사). */
+export function IntegrityChip({ info, fileCount, onClick }: { info?: Info; fileCount?: number | null; onClick: () => void }) {
+  const status = (info?.integrity_status || "UNVERIFIED") as keyof typeof chipTone;
+  const [tone, Icon] = chipTone[status] ?? chipTone.UNVERIFIED;
+  return (
+    <button type="button" onClick={onClick} className={`inline-flex h-ctl-sm items-center gap-2 rounded-full px-3 text-13 font-semibold ${tone}`}>
+      <Icon size={16} aria-hidden />
+      무결성 {labels[status] ?? labels.UNVERIFIED}
+      {fileCount ? ` · 파일 ${fileCount}개` : ""}
+      <ChevronRight size={16} aria-hidden />
+    </button>
   );
 }
 
 export function IntegritySummary({ info }: { info?: Info }) {
   const [copied, setCopied] = useState("");
   return (
-    <section aria-label="모듈 무결성" className="panel my-5 space-y-3 p-5">
+    <section aria-label="모듈 무결성" className="my-4 space-y-3 rounded-r10 border border-line bg-surface p-4">
       <h2>원본 무결성 · {labels[info?.integrity_status || "UNVERIFIED"]}</h2>
       {info?.zip_sha256 && (
-        <p className="text-sm">
+        <p className="text-14">
           기본 ZIP 무결성 ·{" "}
           {labels[info.artifact_integrity_status || "UNVERIFIED"]}
         </p>
@@ -39,7 +61,7 @@ export function IntegritySummary({ info }: { info?: Info }) {
           ["기본 다운로드 ZIP SHA-256", info?.zip_sha256],
         ].map(([label, value]) => (
           <div key={label}>
-            <dt className="text-slate-500">{label}</dt>
+            <dt className="text-13 text-ink-3">{label}</dt>
             <dd className="break-all font-mono">
               {value || "아직 없음"}{" "}
               {value && (
@@ -62,7 +84,7 @@ export function IntegritySummary({ info }: { info?: Info }) {
           </div>
         ))}
         <div>
-          <dt className="text-slate-500">마지막 검증</dt>
+          <dt className="text-13 text-ink-3">마지막 검증</dt>
           <dd>
             {info?.verified_at
               ? new Date(info.verified_at).toLocaleString("ko-KR")
@@ -78,7 +100,7 @@ export function IntegritySummary({ info }: { info?: Info }) {
       {!!info?.mismatched_files?.length && (
         <p role="alert">변경된 파일: {info.mismatched_files.join(", ")}</p>
       )}
-      <p className="text-xs text-slate-500">
+      <p className="text-13 text-ink-3">
         SHA-256 일치는 파일의 동일성을 확인합니다. 코드의 안전성이나 게시자의
         신뢰성을 보증하지 않습니다. 비밀정보·Git 메타데이터·Terraform 캐시는
         기존 정책에 따라 제외됩니다.

@@ -111,8 +111,9 @@ test("module page: README, interface, security badge, versions and a new version
   await expect(readme).toContainText("click me");
   await shot(page, "25-module-overview");
 
+  await page.getByRole("navigation", { name: "모듈 탭" }).getByRole("link", { name: "사용하기" }).click();
   await page.getByRole("link", { name: "입력·출력" }).click();
-  await expect(page).toHaveURL(/tab=interface/);
+  await expect(page).toHaveURL(/tab=use&view=io/);
   const name = page.getByRole("row").filter({ hasText: "Module name" });
   await expect(name).toContainText("필수");
   await expect(name).toContainText("string");

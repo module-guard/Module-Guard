@@ -17,7 +17,7 @@ import {
 type Detail = components["schemas"]["RepositoryDetail"];
 const NAME = /^[a-z0-9][a-z0-9_-]{0,99}$/;
 const action =
-  "flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-white px-3.5 text-sm font-semibold hover:bg-slate-50";
+  "flex h-ctl-md items-center gap-2 whitespace-nowrap rounded-r6 border border-line-strong bg-surface px-4 text-14 font-semibold text-navy hover:bg-canvas";
 
 export function StarButton({ detail }: { detail: Detail }) {
   const { user, loginAvailable } = useAuth();
@@ -31,11 +31,11 @@ export function StarButton({ detail }: { detail: Detail }) {
   const body = (
     <>
       <Star
-        size={15}
+        size={16}
         className={state.starred ? "fill-amber-400 text-amber-400" : ""}
       />
       {label}
-      <span className="tabular-nums text-slate-500">{state.count}</span>
+      <span className="tabular-nums text-ink-3">{state.count}</span>
     </>
   );
   // 로그아웃 상태에서는 누르면 로그인하러 간다.
@@ -84,15 +84,15 @@ export function ForkButton({ detail }: { detail: Detail }) {
   const [error, setError] = useState("");
   const label = (
     <>
-      <GitFork size={15} />내 저장소로 가져오기
-      <span className="tabular-nums text-slate-500">{detail.fork_count}</span>
+      <GitFork size={16} />내 저장소로 가져오기
+      <span className="tabular-nums text-ink-3">{detail.fork_count}</span>
     </>
   );
   // 자기 모듈은 가져올 수 없다. 저장된 버전이 없으면 가져올 것이 없다.
   if (detail.is_owner || !detail.latest_version) return null;
   if (!user)
     return loginAvailable ? (
-      <a className={action} href={loginUrl(path)}>
+      <a id="fork-trigger" className={action} href={loginUrl(path)}>
         {label}
       </a>
     ) : null;
@@ -101,7 +101,7 @@ export function ForkButton({ detail }: { detail: Detail }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <button type="button" className={action}>
+        <button id="fork-trigger" type="button" className={action}>
           {label}
         </button>
       </DialogTrigger>

@@ -76,6 +76,8 @@ export async function openSurface(
       longTasks: [],
     });
   });
+  if (surface === "lineage" || surface === "comparison")
+    await page.getByRole("navigation", { name: "모듈 탭" }).getByRole("link", { name: "버전·출처" }).click();
   const start = await page.evaluate(() => performance.now());
   if (surface === "lineage" || surface === "comparison") {
     const link = page.getByRole("link", { name: "신뢰·비교", exact: true });

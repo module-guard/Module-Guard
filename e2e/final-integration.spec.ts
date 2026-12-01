@@ -48,6 +48,7 @@ test("real API: publish, trust, comparison, reputation, risk and non-executing d
       response.request().method() === "GET"
     );
   });
+  await page.getByRole("navigation", { name: "모듈 탭" }).getByRole("link", { name: "버전·출처" }).click();
   await page.getByRole("link", { name: "신뢰·비교", exact: true }).click();
   const attestation = await attestationResponse;
   expect(attestation.status()).toBe(200);
