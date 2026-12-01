@@ -9,14 +9,15 @@ export type Tone =
   | "brand"
   | "green";
 export const toneClass: Record<Tone, string> = {
-  red: "border-red-200 bg-red-50 text-red-700",
-  orange: "border-orange-200 bg-orange-50 text-orange-700",
-  yellow: "border-amber-200 bg-amber-50 text-amber-800",
-  blue: "border-blue-200 bg-blue-50 text-blue-700",
-  gray: "border-slate-200 bg-slate-100 text-slate-600",
-  faint: "border-slate-200 bg-white text-slate-400",
-  brand: "border-violet-200 bg-violet-50 text-brand",
-  green: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  red: "border-transparent bg-sev-critical-bg text-sev-critical-fg",
+  orange: "border-transparent bg-sev-high-bg text-sev-high-fg",
+  yellow: "border-transparent bg-sev-medium-bg text-sev-medium-fg",
+  blue: "border-transparent bg-sev-low-bg text-sev-low-fg",
+  gray: "border-transparent bg-sev-info-bg text-sev-info-fg",
+  // 미분류는 색이 아니라 빗금으로 구분한다(색만으로 구분하지 않음).
+  faint: "hatch border-transparent",
+  brand: "border-transparent bg-brand-soft text-brand-text",
+  green: "border-transparent bg-ok-bg text-ok-fg",
 };
 const known: Record<string, { label: string; tone: Tone; hint?: string }> = {
   // 심각도

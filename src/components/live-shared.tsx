@@ -41,7 +41,7 @@ export function Badge({ value }: { value: string }) {
   return (
     <span
       title={hint}
-      className={`inline-block whitespace-nowrap rounded border px-2 py-0.5 text-xs ${toneClass[tone]}`}
+      className={`inline-flex h-6 items-center whitespace-nowrap rounded-full border px-2 text-12 font-semibold ${toneClass[tone]}`}
     >
       {label}
     </span>
