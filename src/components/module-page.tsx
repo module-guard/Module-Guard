@@ -172,7 +172,7 @@ function Versions({ base, detail }: { base: string; detail: Detail }) {
       {detail.versions.map((v, i) => (
         <li key={`${v.version}:${i}`} className="flex flex-wrap items-center gap-3 px-4 py-3">
           {v.state === "STORED" ? (
-            <Link href={`${base}?${tabQuery("versions", "list", v.version)}`} className="w-16 text-14 font-semibold text-brand-text hover:underline">{v.version}</Link>
+            <Link href={`${base}?version=${v.version}`} className="w-16 text-14 font-semibold text-brand-text hover:underline">{v.version}</Link>
           ) : (
             <span className="w-16 text-14 font-semibold text-ink-3">{v.version}</span>
           )}
@@ -256,28 +256,26 @@ export function ModulePage({ owner, name }: { owner: string; name: string }) {
       </nav>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="flex flex-wrap items-center gap-3 break-all text-32 font-bold">
-            <span>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="break-all text-32 font-bold">
               <Link className="font-normal text-ink-3 hover:text-brand-text" href={`/@${d.owner}`}>@{d.owner}</Link>
               <span className="font-normal text-ink-3"> / </span>
               {d.name}
-            </span>
+            </h1>
             {v && (
-              <span className="text-14">
-                <SecurityBadge
-                  criticalRules={v.critical_rules}
-                  highRules={v.high_rules}
-                  unknown={v.scan?.summary.unknown}
-                  scanStatus={v.scan?.status}
-                  partialResult={v.scan?.partial_result}
-                  scanHref={v.scan ? `${base}/scans/${v.scan.id}` : null}
-                  version={v.version}
-                  scannedAt={v.scan?.finished_at || v.scan?.created_at}
-                  showScan={false}
-                />
-              </span>
+              <SecurityBadge
+                criticalRules={v.critical_rules}
+                highRules={v.high_rules}
+                unknown={v.scan?.summary.unknown}
+                scanStatus={v.scan?.status}
+                partialResult={v.scan?.partial_result}
+                scanHref={v.scan ? `${base}/scans/${v.scan.id}` : null}
+                version={v.version}
+                scannedAt={v.scan?.finished_at || v.scan?.created_at}
+                showScan={false}
+              />
             )}
-          </h1>
+          </div>
           {d.description && <p className="mt-2 max-w-3xl text-14 text-ink-2">{d.description}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">

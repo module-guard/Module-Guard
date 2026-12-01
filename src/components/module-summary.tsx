@@ -4,6 +4,7 @@ import { ArrowRight, Check, CircleSlash, Code2, GitCompare, GitFork, ScanSearch,
 import { api, unwrap } from "@/api/client";
 import type { components } from "@/api/generated/schema";
 import { useApi } from "@/api/hooks";
+import { useAuth } from "./auth";
 import { tabQuery } from "@/lib/module-tabs";
 import { Markdown } from "./markdown";
 import { Card } from "./ui/card";
@@ -44,6 +45,7 @@ function Range({ scanId }: { scanId: string }) {
 
 /** 개요: "써도 되는지 판단할 근거" 4장 + "이 모듈로 할 수 있는 일" 4장 + README. */
 export function ModuleSummary({ detail, version, base, openIntegrity }: { detail: Detail; version: Version; base: string; openIntegrity: () => void }) {
+  const { user, loginAvailable } = useAuth();
   const scan = version.scan;
   const info = version.integrity;
   const q = (g: Parameters<typeof tabQuery>[0], v?: Parameters<typeof tabQuery>[1]) => `${base}?${tabQuery(g, v, version.version !== detail.latest_version ? version.version : null)}`.replace(/\?$/, "");
@@ -57,7 +59,7 @@ export function ModuleSummary({ detail, version, base, openIntegrity }: { detail
   ] as const;
   const actions = [
     { title: "사용하기", icon: Code2, text: "변수를 채우면 바로 쓸 main.tf와 zip이 만들어집니다.", href: q("use"), cta: "변수 채우기" },
-    ...(!detail.is_owner && detail.latest_version
+    ...(!detail.is_owner && detail.latest_version && (user || loginAvailable)
       ? [{ title: "가져오기", icon: GitFork, text: "내 저장소로 복사해 검사 결과와 함께 관리합니다.", href: "", cta: "가져오기" }]
       : []),
     { title: "버전 비교", icon: GitCompare, text: "두 버전 사이의 리소스·연결·탐지 변화를 봅니다.", href: q("versions", "trust"), cta: "비교하기" },
