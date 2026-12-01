@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, GitBranch, OctagonX, RefreshCw, Upload } from "lucide-react";
 import { api, ApiError, unwrap } from "@/api/client";
 import { useApi } from "@/api/hooks";
 import { loginUrl, useAuth } from "./auth";
@@ -14,7 +14,7 @@ import {
   type Report,
   type SourceKind,
 } from "./publish";
-import { Button } from "./ui/button";
+import { Button, buttonVariants } from "./ui/button";
 
 type Repository = NonNullable<Scan["repository"]>;
 
@@ -133,6 +133,62 @@ export function explainRetryError(error: ApiError): RetryProblem {
         message: `다시 시도하지 못했습니다 (${error.status}). 잠시 뒤 다시 눌러 주세요.`,
       };
   }
+}
+
+const branchLook = {
+  source: { label: "소스 새로 준비", note: "소스를 다시 준비하면 다시 시도할 수 있습니다", Icon: Upload },
+  review: { label: "잠시 뒤 다시", note: "준비한 소스는 그대로입니다. 다시 누르면 됩니다", Icon: RefreshCw },
+  conflict: { label: "이미 다시 시도됨", note: "새 시도가 이미 있습니다", Icon: GitBranch },
+  stop: { label: "더 할 수 있는 일 없음", note: "이 화면에서는 다시 시도할 수 없습니다", Icon: OctagonX },
+} as const;
+
+/** 재시도 오류 분기 카드. 분기별로 색과 라벨, 다음 행동이 다르다. 오류를 성공처럼 보이게 하지 않는다. */
+function RetryProblemCard({
+  problem,
+  existingHref,
+  loginHref,
+  newVersionHref,
+}: {
+  problem: RetryProblem & { error: ApiError };
+  existingHref?: string;
+  loginHref: string;
+  newVersionHref: string;
+}) {
+  const look = branchLook[problem.next];
+  const tone = problem.next === "stop" ? "danger" : problem.next === "conflict" ? "info" : "warning";
+  const code = problem.error.code || (problem.error.status ? String(problem.error.status) : "");
+  return (
+    <div className="mt-4 space-y-2">
+      <p className="flex flex-wrap items-center gap-2 text-12 text-ink-3">
+        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-brand-soft px-2 font-semibold text-brand-text">
+          <look.Icon size={12} aria-hidden />
+          {problem.next} · {look.label}
+        </span>
+        {code && <code className="font-mono">{code}</code>}
+      </p>
+      <div role="alert" className={`rounded-r10 px-4 py-3 ${tone === "danger" ? "bg-sev-critical-bg text-sev-critical-fg" : tone === "warning" ? "bg-sev-medium-bg text-sev-medium-fg" : "bg-sev-low-bg text-sev-low-fg"}`}>
+        <p className="text-14 font-semibold">{problem.message}</p>
+        <p className="mt-1 text-13">{look.note}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {existingHref && (
+            <Link className={buttonVariants({ variant: "secondary", size: "sm" })} href={existingHref}>
+              이미 시작된 새 시도 보기
+            </Link>
+          )}
+          {problem.login && (
+            <a className={buttonVariants({ size: "sm" })} href={loginHref}>
+              GitHub로 로그인
+            </a>
+          )}
+          {problem.newVersion && (
+            <Link className={buttonVariants({ size: "sm" })} href={newVersionHref}>
+              새 버전으로 올리기
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** 원래 출처와 같은 종류만 고를 수 있다. Registry 가져오기도 GitHub 출처로 기록된다. */
@@ -297,36 +353,12 @@ function RetryForm({
             : "GitHub"}
       </p>
       {problem && (
-        <div
-          role="alert"
-          className="mt-4 rounded bg-sev-critical-bg px-4 py-3 text-sev-critical-fg"
-        >
-          <p className="font-semibold">{problem.message}</p>
-          {existing && (
-            <Link
-              className="mt-2 inline-block font-semibold text-brand-text"
-              href={attemptHref(repository, existing)}
-            >
-              이미 시작된 새 시도 보기
-            </Link>
-          )}
-          {problem.login && (
-            <a
-              className="mt-2 inline-block font-semibold text-brand-text"
-              href={loginUrl(path)}
-            >
-              GitHub로 로그인
-            </a>
-          )}
-          {problem.newVersion && (
-            <Link
-              className="mt-2 inline-block font-semibold text-brand-text"
-              href={newVersionHref}
-            >
-              새 버전으로 올리기
-            </Link>
-          )}
-        </div>
+        <RetryProblemCard
+          problem={problem}
+          existingHref={existing ? attemptHref(repository, existing) : undefined}
+          loginHref={loginUrl(path)}
+          newVersionHref={newVersionHref}
+        />
       )}
       {blocked ? null : !open ? (
         <Button type="button" className="mt-4" onClick={() => setOpen(true)}>
