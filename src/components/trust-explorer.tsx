@@ -164,7 +164,7 @@ export function TrustExplorer({
                       </button>
                       <span className="text-12 text-ink-3">
                         {relationWords[n.relation]} · {comparisonWords[n.comparison.status]}{" "}
-                        <Link className="text-brand-text hover:underline" href={nodeHref(n)}>모듈로 이동</Link>
+                        <Link className="text-brand-text underline" href={nodeHref(n)}>모듈로 이동</Link>
                       </span>
                     </li>
                   ))}
