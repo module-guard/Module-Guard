@@ -110,7 +110,7 @@ export function ReputationEvidence({
         <div>
           <h2 className="text-24 font-bold">평판 근거 상세</h2>
           <p className="mt-1 text-14 text-ink-2">
-            지표별 원자료 링크와 평가 이력을 확인합니다. 독립 평가가 완료되지 않아 총점을 제공하지 않으며,
+            지표별 원자료 링크와 평가 이력을 확인합니다. 독립 평가가 완료되지 않아 총점을 제공하지 않습니다.
             평판은 서명 실패나 중대한 보안 위험을 상쇄하지 않습니다.
           </p>
         </div>
