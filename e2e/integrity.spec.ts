@@ -23,8 +23,6 @@ async function publishPrepared(page: Page, name: string, checkTrust = false) {
   await expect(page.getByText("공개로 등록됨")).toBeVisible({
     timeout: 240000,
   });
-  // 무결성 패널은 헤더 칩을 누르면 열리는 Drawer 안에 있다(pen.dev 디자인).
-  await page.getByRole("button", { name: /^무결성 / }).click();
   await expect(page.getByRole("region", { name: "모듈 무결성" })).toContainText(
     "원본 무결성 · 정상",
   );
@@ -53,6 +51,7 @@ async function publishPrepared(page: Page, name: string, checkTrust = false) {
 }
 
 async function verifyAndDownload(page: Page, name: string) {
+  // 모듈 페이지에서는 헤더 칩을 누르면 무결성 Drawer가 열린다(pen.dev 디자인).
   await page.getByRole("button", { name: /^무결성 / }).click();
   await expect(page.getByRole("region", { name: "모듈 무결성" })).toContainText(
     "원본 무결성 · 정상",

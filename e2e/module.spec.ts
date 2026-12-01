@@ -125,7 +125,7 @@ test("module page: README, interface, security badge, versions and a new version
   ).toBeVisible();
   await shot(page, "26-module-interface");
 
-  await page.getByRole("link", { name: "보안", exact: true }).click();
+  await page.getByRole("link", { name: /^보안\s*\d*$/ }).click();
   await expect(
     page.getByRole("heading", { name: /위험도 분포/ }),
   ).toBeVisible();

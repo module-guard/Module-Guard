@@ -181,14 +181,14 @@ export function TopNav() {
         <Link
           href={user ? "/home" : "/"}
           aria-label="ModuleGuard home"
-          className="mr-4"
+          className="mr-2 sm:mr-4"
         >
           <Logo nav />
         </Link>
         <nav className="hidden items-center gap-1 lg:flex" aria-label="주 메뉴">
           {links(false)}
         </nav>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
           <StatusDot />
           <PublishLink />
           <Account />

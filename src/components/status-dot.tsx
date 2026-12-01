@@ -60,7 +60,7 @@ export function StatusDot() {
                 : "bg-line-strong",
           )}
         />
-        {text}
+        <span className="max-sm:sr-only">{text}</span>
       </button>
     </Tooltip>
   );
