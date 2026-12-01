@@ -226,7 +226,7 @@ export function FindingsTab({
             ? r.data.map((f) => (
                 <FindingView key={f.id} finding={f} onOpen={() => setSelected(f.id)} />
               ))
-            : groups.map(([rule, items], i) => <RuleGroup key={rule} rule={rule} items={items} open={i === 0 || groups.length === 1} />)}
+            : groups.map(([rule, items], i) => <RuleGroup key={rule} rule={rule} items={items} open={i === 0 || groups.length <= 5} />)}
           {!r.data.length && (
             <EmptyState
               title={scanner === "correlation" ? "연결된 고위험 경로가 발견되지 않았습니다." : "탐지된 항목이 없습니다."}
@@ -359,30 +359,61 @@ export function DependenciesTab({ id }: { id: string }) {
     </>
   );
 }
+const entityTypes = ["RESOURCE", "DATA", "VARIABLE", "OUTPUT", "LOCAL", "MODULE", "PROVIDER", "REQUIRED_PROVIDER"] as const;
 function Entities({ id }: { id: string }) {
   const [offset, setOffset] = useState(0);
+  const [type, setType] = useState<(typeof entityTypes)[number] | "">("");
+  const [q, setQ] = useState("");
   const r = useApi(
     (s) =>
       unwrap(
         api.GET("/api/scans/{scan_id}/entities", {
           signal: s,
-          params: { path: path(id), query: { offset, limit: 20 } },
+          params: { path: path(id), query: { offset, limit: 20, entity_type: type || undefined } },
         }),
       ),
-    `${id}:${offset}`,
+    `${id}:${offset}:${type}`,
   );
+  const rows = (r.data ?? []).filter((e) => !q || e.address.toLowerCase().includes(q.toLowerCase()));
   return (
     <Panel title="Parsed Entities">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <input
+          aria-label="선언 주소 검색"
+          placeholder="주소 검색 (aws_vpc.main…)"
+          className="h-ctl-md min-w-0 flex-[1_1_14rem] rounded-r6 border border-line-strong bg-surface px-3 text-14"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <select
+          aria-label="선언 종류"
+          className="h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14"
+          value={type}
+          onChange={(e) => { setType(e.target.value as typeof type); setOffset(0); }}
+        >
+          <option value="">종류 · 전체</option>
+          {entityTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </div>
       {!r.data ? (
         <State {...r} />
       ) : (
         <>
-          {r.data.map((e) => (
-            <p key={e.id} className="my-2 break-all">
-              <Badge value={e.entity_type} /> <code>{e.address}</code> ·{" "}
-              {e.file_path}:{e.line_start ?? "-"}
-            </p>
-          ))}
+          <div className="overflow-x-auto rounded-r10 border border-line">
+            <table className="w-full text-13">
+              <thead><tr>{["이름", "타입", "위치"].map((h) => <th key={h} className="bg-canvas px-4 py-3 text-left font-semibold text-ink-3">{h}</th>)}</tr></thead>
+              <tbody>
+                {rows.map((e) => (
+                  <tr key={e.id} className="border-t border-line">
+                    <td className="px-4 py-3 font-mono text-12"><code>{e.address}</code></td>
+                    <td className="px-4 py-3"><Badge value={e.entity_type} /></td>
+                    <td className="px-4 py-3 font-mono text-12 text-ink-2">{e.file_path}:{e.line_start ?? "-"}</td>
+                  </tr>
+                ))}
+                {!rows.length && <tr><td colSpan={3} className="px-4 py-6 text-center text-ink-3">조건에 맞는 선언이 없습니다.</td></tr>}
+              </tbody>
+            </table>
+          </div>
           <Pager offset={offset} count={r.data.length} setOffset={setOffset} />
         </>
       )}

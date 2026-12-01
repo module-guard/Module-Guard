@@ -5,6 +5,7 @@ import { Check, Copy, Download, Search } from "lucide-react";
 import { Segmented } from "./ui/segmented";
 import { api, ApiError, unwrap } from "@/api/client";
 import type { components } from "@/api/generated/schema";
+import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
 type Detail = components["schemas"]["RepositoryDetail"];
 type Version = components["schemas"]["VersionDetail"];
@@ -470,15 +471,21 @@ export function ModuleUse({
                 입력하지 마세요.
               </p>
               {downloadState && (
-                <p role="status" className="text-sm">
-                  {downloadState}
-                </p>
+                <Alert
+                  className="w-full"
+                  tone={busy ? "info" : zipHash ? "ok" : "danger"}
+                  title={downloadState}
+                >
+                  {busy && <span className="mt-1 block h-2 overflow-hidden rounded-full bg-line"><i className="block h-full w-1/3 animate-pulse rounded-full bg-brand" /></span>}
+                  {!busy && zipHash && "서버가 기록한 해시와 내려받은 ZIP의 SHA-256이 일치합니다."}
+                </Alert>
               )}
               {zipHash && (
-                <p className="break-all text-xs">
+                <p className="break-all text-13">
                   최종 ZIP SHA-256: <code>{zipHash}</code>{" "}
                   <button
                     type="button"
+                    className="font-semibold text-brand-text"
                     onClick={() =>
                       navigator.clipboard
                         .writeText(zipHash)

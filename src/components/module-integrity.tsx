@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
-import { ChevronRight, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
+import { Check, ChevronRight, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
+import { HashChip } from "./ui/hash-chip";
+import { buttonVariants } from "./ui/button";
 import { api, unwrap } from "@/api/client";
 import { useApi } from "@/api/hooks";
 import type { components } from "@/api/generated/schema";
@@ -43,47 +45,31 @@ export function IntegrityChip({ info, fileCount, onClick }: { info?: Info; fileC
 }
 
 export function IntegritySummary({ info, compact = false }: { info?: Info; compact?: boolean }) {
-  const [copied, setCopied] = useState("");
   const hashes = (
-      <dl className="space-y-2 text-sm">
-        {[
-          ["원본 Commit SHA", info?.source_commit_sha],
-          ["Manifest SHA-256", info?.manifest_sha256],
-          ["원본 tar.gz SHA-256", info?.snapshot_sha256],
-          ["기본 다운로드 ZIP SHA-256", info?.zip_sha256],
-        ].map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-13 text-ink-3">{label}</dt>
-            <dd className="break-all font-mono">
-              {value || "아직 없음"}{" "}
-              {value && (
-                <button
-                  type="button"
-                  className="ml-2 text-brand-text"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(value);
-                      setCopied(label || "");
-                    } catch {
-                      setCopied("복사 실패");
-                    }
-                  }}
-                >
-                  복사
-                </button>
-              )}
-            </dd>
-          </div>
-        ))}
-        <div>
-          <dt className="text-13 text-ink-3">마지막 검증</dt>
-          <dd>
-            {info?.verified_at
-              ? new Date(info.verified_at).toLocaleString("ko-KR")
-              : "미검증"}
+    <dl className="space-y-3 text-14">
+      {[
+        ["원본 Commit SHA", info?.source_commit_sha],
+        ["Manifest SHA-256", info?.manifest_sha256],
+        ["원본 tar.gz SHA-256", info?.snapshot_sha256],
+        ["기본 다운로드 ZIP SHA-256", info?.zip_sha256],
+      ].map(([label, value]) => (
+        <div key={label} className="flex flex-wrap items-center justify-between gap-2">
+          <dt className="flex items-center gap-2 text-13 text-ink-2">
+            <Check size={16} aria-hidden className={value ? "text-ok" : "text-ink-3"} />
+            {label}
+          </dt>
+          <dd className="min-w-0">
+            {value ? <HashChip value={value} head={10} tail={10} /> : <span className="text-13 text-ink-3">아직 없음</span>}
           </dd>
         </div>
-      </dl>
+      ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <dt className="text-13 text-ink-2">마지막 검증</dt>
+        <dd className="text-13">
+          {info?.verified_at ? new Date(info.verified_at).toLocaleString("ko-KR") : "미검증"}
+        </dd>
+      </div>
+    </dl>
   );
   return (
     <section aria-label="모듈 무결성" className="my-4 space-y-3 rounded-r10 border border-line bg-surface p-4">
@@ -101,11 +87,6 @@ export function IntegritySummary({ info, compact = false }: { info?: Info; compa
         </details>
       ) : (
         hashes
-      )}
-      {copied && (
-        <p role="status" className="text-xs">
-          {copied === "복사 실패" ? copied : `${copied} 복사 완료`}
-        </p>
       )}
       {!!info?.mismatched_files?.length && (
         <p role="alert">변경된 파일: {info.mismatched_files.join(", ")}</p>
@@ -149,11 +130,11 @@ export function ModuleIntegrity({
   return (
     <div>
       <IntegritySummary info={r.data} />
-      <div className="mb-5 flex flex-wrap gap-4 text-sm">
+      <div className="mb-5 flex flex-wrap gap-2">
         <button
           type="button"
           disabled={busy}
-          className="text-brand-text disabled:opacity-50"
+          className={buttonVariants({ variant: "secondary", size: "sm" })}
           onClick={async () => {
             setBusy(true);
             setMessage("");
@@ -176,7 +157,7 @@ export function ModuleIntegrity({
         </button>
         <button
           type="button"
-          className="text-brand-text"
+          className={buttonVariants({ variant: "secondary", size: "sm" })}
           onClick={async () => {
             try {
               setFiles(
@@ -200,29 +181,20 @@ export function ModuleIntegrity({
         </p>
       )}
       {files && (
-        <details open className="panel mb-5 p-4">
-          <summary>파일별 SHA-256 ({files.length})</summary>
-          <ul className="max-h-72 space-y-2 overflow-auto text-xs">
-            {files.map((f) => (
-              <li key={f.path}>
-                <strong>{f.path}</strong> · {f.size} bytes
-                <code className="block break-all">{f.sha256}</code>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(f.sha256);
-                      setMessage("파일 해시 복사 완료");
-                    } catch {
-                      setMessage("복사 실패");
-                    }
-                  }}
-                >
-                  복사
-                </button>
-              </li>
-            ))}
-          </ul>
+        <details open className="mb-5 rounded-r10 border border-line bg-surface p-3">
+          <summary className="cursor-pointer text-14 font-semibold">파일별 SHA-256 ({files.length})</summary>
+          <table className="mt-3 w-full text-13">
+            <thead><tr><th className="py-1 text-left font-semibold text-ink-3">파일</th><th className="text-right font-semibold text-ink-3">크기</th><th className="text-right font-semibold text-ink-3">SHA-256</th></tr></thead>
+            <tbody className="block max-h-72 overflow-auto sm:table-row-group">
+              {files.map((f) => (
+                <tr key={f.path} className="border-t border-line">
+                  <td className="break-all py-2 pr-2 font-mono text-12">{f.path}</td>
+                  <td className="whitespace-nowrap pr-2 text-right tabular-nums text-ink-3">{f.size} bytes</td>
+                  <td className="py-1 text-right"><HashChip value={f.sha256} head={6} tail={6} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </details>
       )}
     </div>

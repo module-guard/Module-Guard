@@ -2,6 +2,10 @@
 import type { components } from "@/api/generated/schema";
 import { describe, toneClass } from "@/lib/labels";
 import { exactTime, relativeTime } from "@/lib/format";
+import { RefreshCw } from "lucide-react";
+import { Alert } from "./ui/alert";
+import { Button } from "./ui/button";
+import { Skeleton } from "./ui/states";
 export type Scan = components["schemas"]["ScanResponse"];
 export type Finding = components["schemas"]["FindingResponse"];
 export function Panel({
@@ -25,15 +29,28 @@ export function State({
   error?: string;
   retry?: () => void;
 }) {
+  if (error)
+    return (
+      <Alert
+        className="my-4"
+        tone="danger"
+        title={error}
+        action={
+          retry && (
+            <Button variant="secondary" size="sm" onClick={retry}>
+              <RefreshCw aria-hidden /> 다시 시도
+            </Button>
+          )
+        }
+      />
+    );
   return (
-    <Panel>
-      <p role={error ? "alert" : "status"}>{error || "불러오는 중…"}</p>
-      {error && retry && (
-        <button className="mt-3 text-brand-text" onClick={retry}>
-          다시 시도
-        </button>
-      )}
-    </Panel>
+    <div role="status" className="my-4 space-y-3 rounded-r10 border border-line bg-surface p-4">
+      <Skeleton className="h-4 w-40" />
+      <Skeleton className="h-3 w-full" />
+      <Skeleton className="h-3 w-2/3" />
+      <span className="sr-only">불러오는 중…</span>
+    </div>
   );
 }
 export function Badge({ value }: { value: string }) {
