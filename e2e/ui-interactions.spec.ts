@@ -45,7 +45,10 @@ test("scan detail: heatmap cell filters the rule list, Sankey node filters flows
   await expect(sankey.getByRole("img")).toBeVisible();
   // 노드를 누르면 흐름 목록의 Source 필터가 그 묶음으로 걸린다.
   await sankey.getByRole("button", { name: /^var\.\* \d+/ }).first().click();
-  await expect(page.getByLabel("Flow source")).toHaveValue("var");
+  await expect(page.getByLabel("Flow source")).toHaveValue(/^var\./);
+  // 필터를 지우면 전체 흐름의 Sankey 로 돌아온다.
+  await page.getByLabel("Flow source").fill("");
+  await expect(sankey.getByRole("img")).toBeVisible();
   await sankey.getByRole("button", { name: "표로 보기" }).click();
   await expect(sankey.getByRole("table")).toContainText("출발 → 경유");
 });

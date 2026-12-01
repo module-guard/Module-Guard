@@ -571,7 +571,12 @@ export function flowLinks(page: Pick<FlowPage, "nodes" | "edges">): SankeyLink[]
 function FlowSankey({ data, all, onLoadAll, onNode }: { data: FlowPage & { complete?: boolean }; all: boolean; onLoadAll: () => void; onNode: (g: string, side: "from" | "to") => void }) {
   const [table, setTable] = useState(false);
   const links = flowLinks(data);
-  if (!links.length) return null;
+  if (!links.length)
+    return (
+      <section aria-label="데이터 흐름 Sankey" className="my-4">
+        <EmptyState title="이 조건의 흐름이 없습니다" desc="Source·Target·edge type 필터를 줄이거나 지워 보세요." />
+      </section>
+    );
   const total = data.summary.total_flows ?? 0;
   const loaded = data.edges.length;
   const partialRange = loaded < total;
@@ -729,7 +734,7 @@ export function FlowsTab({
       {view === "browse" ? (
         <>
           {r.data && !list && (
-            <FlowSankey data={r.data} all={all} onLoadAll={() => setAll(true)} onNode={(g) => { setSource(g.endsWith(".*") ? g.slice(0, -2) : ""); setOffset(0); }} />
+            <FlowSankey data={r.data} all={all} onLoadAll={() => setAll(true)} onNode={(g) => { setSource(r.data?.nodes.find((n) => groupOf(n.address) === g)?.address ?? ""); setOffset(0); }} />
           )}
           <Panel title="Data Flow">
             {!list && (
