@@ -58,11 +58,11 @@ function Field({
         htmlFor={id}
       >
         <span className="font-mono text-[13px] text-ink">{variable.name}</span>
-        <span className="ml-2 font-mono text-[11px] font-normal text-slate-500">
+        <span className="ml-2 font-mono text-12 font-normal text-slate-500">
           {variable.type || "any"}
         </span>
         {variable.required && (
-          <span className="ml-2 text-[11px] font-semibold text-brand">
+          <span className="ml-2 text-12 font-semibold text-brand">
             필수
           </span>
         )}
@@ -132,12 +132,12 @@ function Field({
         />
       )}
       {!variable.sensitive && !variable.required && kind !== "bool" && (
-        <p className="mt-1 break-all font-mono text-[11px] text-slate-500">
+        <p className="mt-1 break-all font-mono text-12 text-slate-500">
           기본값: {variable.default ?? "null"}
         </p>
       )}
       {kind === "json" && !variable.sensitive && (
-        <p className="mt-1 text-[11px] text-slate-500">
+        <p className="mt-1 text-12 text-slate-500">
           JSON으로 입력합니다. 값은 코드가 아니라 데이터로만 들어갑니다.
         </p>
       )}
@@ -175,7 +175,7 @@ function CodeBlock({ name, code }: { name: string; code: string }) {
       </figcaption>
       <pre
         aria-label={name}
-        className="overflow-x-auto p-4 font-mono text-[12.5px] leading-relaxed text-ink"
+        className="overflow-x-auto p-4 font-mono text-12 leading-relaxed text-ink"
       >
         {code}
       </pre>
