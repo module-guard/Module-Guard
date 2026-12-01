@@ -5,6 +5,7 @@ import { useApi } from "@/api/hooks";
 import type { components } from "@/api/generated/schema";
 import { GraphCanvas } from "./graph/graph-canvas";
 import { State } from "./live-shared";
+import { buttonVariants } from "./ui/button";
 export function RiskPaths({ id }: { id: string }) {
   const [severity, setSeverity] = useState<components["schemas"]["Severity"]>(),
     [rule, setRule] = useState(""),
@@ -33,15 +34,15 @@ export function RiskPaths({ id }: { id: string }) {
     chosen = paths.find((p) => p.finding_id === selected) ?? paths[0];
   return (
     <section aria-label="정적 위험 경로" className="space-y-4">
-      <h2 className="text-xl font-bold">위험 경로·코드 근거</h2>
-      <p>
+      <h2 className="text-20 font-semibold">위험 경로·코드 근거</h2>
+      <p className="text-13 text-ink-3">
         정적 추론이며 실제 실행·통신을 관측한 결과가 아닙니다. 민감값 내용은
         표시하지 않습니다.
       </p>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-3 text-13 text-ink-2">
         <label>
           심각도{" "}
-          <select
+          <select className="h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14"
             value={severity ?? ""}
             onChange={(e) => {
               setSeverity((e.target.value || undefined) as typeof severity);
@@ -60,7 +61,7 @@ export function RiskPaths({ id }: { id: string }) {
         <label>
           규칙{" "}
           <input
-            className="border p-2"
+            className="h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14"
             value={rule}
             onChange={(e) => {
               setRule(e.target.value);
@@ -71,7 +72,7 @@ export function RiskPaths({ id }: { id: string }) {
         <label>
           리소스 주소{" "}
           <input
-            className="border p-2"
+            className="h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14"
             value={resource}
             onChange={(e) => {
               setResource(e.target.value);
@@ -85,15 +86,15 @@ export function RiskPaths({ id }: { id: string }) {
       ) : (
         <>
           {r.data.incomplete && (
-            <p role="status">
+            <p role="status" className="rounded-r10 bg-sev-medium-bg px-4 py-3 text-14 text-sev-medium-fg">
               부분 분석 또는 분석 상태 미확인 — 경로 누락 가능성이 있습니다.
             </p>
           )}
-          <ul aria-label="위험 경로 목록">
+          <ul aria-label="위험 경로 목록" className="space-y-2">
             {paths.map((p) => (
               <li key={p.finding_id}>
                 <button
-                  className="min-h-11 text-violet-700 underline"
+                  className={`min-h-11 w-full rounded-r10 border px-4 py-2 text-left text-14 ${chosen?.finding_id === p.finding_id ? "border-brand bg-brand-soft" : "border-line bg-surface hover:bg-canvas"}`}
                   onClick={() => setSelected(p.finding_id)}
                 >
                   {p.severity} · {p.rule} ·{" "}
@@ -107,7 +108,18 @@ export function RiskPaths({ id }: { id: string }) {
           )}
           {chosen && (
             <>
-              <p>{chosen.interpretation}</p>
+              <p className="text-16 font-semibold">{chosen.interpretation}</p>
+              <ol aria-label="공격 경로 단계" className="flex flex-wrap items-stretch gap-2">
+                {(chosen.nodes ?? []).slice(0, 8).map((n, i, all) => (
+                  <li key={`${n.id ?? i}`} className="flex items-center gap-2">
+                    <span className={`rounded-r10 border bg-surface px-3 py-2 font-mono text-12 ${i === all.length - 1 ? "border-sev-critical" : i ? "border-sev-high" : "border-line"}`}>
+                      <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand text-12 font-semibold text-white">{i + 1}</span>
+                      {(n as { address?: string }).address ?? n.id}
+                    </span>
+                    {i < all.length - 1 && <span aria-hidden className="text-ink-3">→</span>}
+                  </li>
+                ))}
+              </ol>
               <GraphCanvas
                 label="선택한 위험 근거 연결"
                 nodes={chosen.nodes}
@@ -119,7 +131,7 @@ export function RiskPaths({ id }: { id: string }) {
               />
               <aside
                 aria-label="코드 근거"
-                className="rounded border p-3 break-all"
+                className="break-all rounded-r10 border border-line bg-surface p-4 text-14"
               >
                 <h3>
                   {chosen.rule} · {chosen.severity}
@@ -132,7 +144,7 @@ export function RiskPaths({ id }: { id: string }) {
                 <p>권장 조치 근거: {chosen.recommendation ?? "기록 없음"}</p>
                 {chosen.truncated && <p>주변 연결 표시 상한에 도달했습니다.</p>}
               </aside>
-              <ul aria-label="위험 연결 표 대체 보기">
+              <ul aria-label="위험 연결 표 대체 보기" className="space-y-1 text-13 text-ink-2">
                 {chosen.edges?.map((e) => (
                   <li key={e.id}>
                     {e.type} ·{" "}
@@ -145,19 +157,14 @@ export function RiskPaths({ id }: { id: string }) {
               </ul>
             </>
           )}
-          <button
-            disabled={!offset}
-            onClick={() => setOffset(Math.max(0, offset - 20))}
-          >
-            이전 위험
-          </button>{" "}
-          ·{" "}
-          <button
-            disabled={r.data.next_offset == null}
-            onClick={() => setOffset(r.data!.next_offset!)}
-          >
-            다음 위험
-          </button>
+          <div className="flex gap-2">
+            <button className={buttonVariants({ variant: "secondary", size: "sm" })} disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 20))}>
+              이전 위험
+            </button>
+            <button className={buttonVariants({ variant: "secondary", size: "sm" })} disabled={r.data.next_offset == null} onClick={() => setOffset(r.data!.next_offset!)}>
+              다음 위험
+            </button>
+          </div>
         </>
       )}
     </section>

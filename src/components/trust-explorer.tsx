@@ -8,6 +8,8 @@ import type { components } from "@/api/generated/schema";
 import { GraphCanvas } from "./graph/graph-canvas";
 import { State } from "./live-shared";
 import { FileChanges, LineageDetail, comparisonWords, nodeHref, relationWords } from "./lineage-detail";
+import { parseKindCounts } from "@/lib/aggregate";
+import { Segmented } from "./ui/segmented";
 import { Term } from "./ui/term";
 import { buttonVariants } from "./ui/button";
 
@@ -356,15 +358,19 @@ export function VersionCompare({
 const kindLabels: Record<string, string> = { resource: "리소스", edge: "연결", finding: "탐지" };
 /** counts 키 `kind:change`(예: resource:added)를 종류별로 나눠 삭제(왼쪽)·추가(오른쪽) 막대로 그린다. */
 function DivergingCounts({ counts }: { counts: Record<string, number> }) {
-  const rows = new Map<string, Record<string, number>>();
-  for (const [k, v] of Object.entries(counts)) {
-    const [kind, change] = k.includes(":") ? k.split(":") : ["기타", k];
-    rows.set(kind, { ...(rows.get(kind) ?? {}), [change]: v });
-  }
+  const [table, setTable] = useState(false);
+  const rows = parseKindCounts(counts);
   if (!rows.size) return null;
   const max = Math.max(1, ...[...rows.values()].flatMap((r) => [r.added ?? 0, r.removed ?? 0]));
   return (
     <div className="rounded-r10 border border-line bg-surface p-4" role="group" aria-label="변경 요약">
+      <div className="mb-3 flex justify-end"><Segmented label="변경 요약 보기 방식" value={table ? "table" : "chart"} onChange={(v) => setTable(v === "table")} options={[{ value: "chart", label: "차트" }, { value: "table", label: "표로 보기" }]} /></div>
+      {table ? (
+        <table className="w-full text-13">
+          <thead><tr>{["종류", "삭제", "추가", "변경", "동일(숨김)"].map((h) => <th key={h} className="py-2 text-left font-semibold text-ink-3">{h}</th>)}</tr></thead>
+          <tbody>{[...rows].map(([kind, r]) => <tr key={kind} className="border-t border-line"><td className="py-2">{kindLabels[kind] ?? kind}</td>{[r.removed, r.added, r.modified, r.unchanged].map((n, i) => <td key={i} className="tabular-nums">{n ?? 0}</td>)}</tr>)}</tbody>
+        </table>
+      ) : (<>
       <ul className="mb-3 flex gap-4 text-13 text-ink-2">
         <li className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm bg-sev-critical" />삭제</li>
         <li className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm bg-ok" />추가</li>
@@ -381,6 +387,7 @@ function DivergingCounts({ counts }: { counts: Record<string, number> }) {
           </li>
         ))}
       </ul>
+      </>)}
     </div>
   );
 }

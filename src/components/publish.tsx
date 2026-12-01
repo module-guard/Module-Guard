@@ -473,7 +473,10 @@ function MyModules({ owner }: { owner: string }) {
     "my-repositories",
   );
   const [error, setError] = useState("");
+  const [q, setQ] = useState("");
+  const [mode, setMode] = useState("");
   if (!r.data?.length) return null;
+  const rows = r.data.filter((m) => (!q || m.name.toLowerCase().includes(q.toLowerCase())) && (!mode || (mode === "FAILED" ? m.state === "FAILED" : mode === "PRIVATE" ? m.visibility === "PRIVATE" : m.visibility === "PUBLIC" && m.state !== "FAILED")));
   return (
     <section className="mt-12">
       <h2 className="mb-3 text-20 font-semibold">내가 올린 모듈 <span className="text-14 font-normal text-ink-3">{r.data.length}개</span></h2>
@@ -482,8 +485,19 @@ function MyModules({ owner }: { owner: string }) {
           {error}
         </p>
       )}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <input aria-label="내 모듈 검색" placeholder="모듈 이름 검색" value={q} onChange={(e) => setQ(e.target.value)} className="h-ctl-md min-w-0 flex-[1_1_12rem] rounded-r6 border border-line-strong bg-surface px-3 text-14" />
+        <select aria-label="내 모듈 필터" value={mode} onChange={(e) => setMode(e.target.value)} className="h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14">
+          <option value="">전체</option>
+          <option value="PUBLIC">공개</option>
+          <option value="PRIVATE">비공개</option>
+          <option value="FAILED">실패</option>
+        </select>
+        <span className="ml-auto text-13 text-ink-3">{rows.length}개</span>
+      </div>
+      {!rows.length && <p className="rounded-r10 border border-dashed border-line-strong px-4 py-6 text-center text-13 text-ink-3">조건에 맞는 모듈이 없습니다.</p>}
       <ul className="divide-y divide-line overflow-hidden rounded-r10 border border-line bg-surface px-4">
-        {r.data.map((m) =>
+        {rows.map((m) =>
           m.state === "FAILED" ? (
             // 실패한 올리기는 주인에게만 보인다: 다시 올리거나 지울 수 있다.
             <li key={m.name} className="flex flex-wrap items-center gap-3 py-3">

@@ -44,8 +44,19 @@ function Basics({ detail, reload }: { detail: Detail; reload: () => void }) {
   const renamed = name !== detail.name;
   const changed = renamed || description !== (detail.description || "");
   return (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-24 font-bold">설정</h2>
+          <p className="mt-1 text-14 text-ink-2">이름·설명·공개 여부를 바꾸고 모듈을 삭제합니다.</p>
+        </div>
+        <Button type="submit" form="settings-basics" disabled={busy || !changed || !NAME.test(name)}>
+          {busy ? "저장 중…" : "저장"}
+        </Button>
+      </div>
     <Section title="이름과 설명">
       <form
+        id="settings-basics"
         className="mt-4 space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
@@ -102,11 +113,9 @@ function Basics({ detail, reload }: { detail: Detail; reload: () => void }) {
             {error}
           </p>
         )}
-        <Button type="submit" disabled={busy || !changed || !NAME.test(name)}>
-          {busy ? "저장 중…" : "저장"}
-        </Button>
       </form>
     </Section>
+    </>
   );
 }
 
@@ -271,10 +280,6 @@ export function ModuleSettings({
 }) {
   return (
     <div className="max-w-3xl space-y-5">
-      <div>
-        <h2 className="text-24 font-bold">설정</h2>
-        <p className="mt-1 text-14 text-ink-2">이름·설명·공개 여부를 바꾸고 모듈을 삭제합니다.</p>
-      </div>
       <Basics
         key={`${detail.name}:${detail.description}`}
         detail={detail}

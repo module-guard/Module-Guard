@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, unwrap } from "@/api/client";
 import { useApi } from "@/api/hooks";
 import { RefreshCw } from "lucide-react";
+import { confirmedDelta } from "@/lib/aggregate";
 import { State } from "./live-shared";
 import { buttonVariants } from "./ui/button";
 import { EmptyState } from "./ui/states";
@@ -201,9 +202,7 @@ export function ReputationEvidence({
                 <tbody>
                   {entries.map((e, i) => {
                     const prev = entries[i + 1];
-                    const same = prev && prev.policy_version === e.policy_version;
-                    const confirmed = (x: typeof e) => (x.metrics ?? []).filter((m) => m.status === "confirmed").length;
-                    const delta = same ? confirmed(e) - confirmed(prev) : null;
+                    const delta = confirmedDelta(e, prev);
                     return (
                       <tr key={e.collected_at} className="border-t border-line">
                         <td className="px-4 py-3 font-mono text-12">{e.collected_at}</td>

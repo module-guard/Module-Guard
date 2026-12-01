@@ -117,6 +117,7 @@ export function ModuleSummary({ detail, version, base, openIntegrity }: { detail
                 </li>
               ))}
               {!trend.length && <li className="text-13 text-ink-3">검사된 버전이 없습니다.</li>}
+              {trend.length === 1 && <li className="text-13 text-ink-3">버전이 1개뿐입니다. 버전이 하나 더 등록되면 추이가 나타납니다.</li>}
             </ul>
             <Link className={`${link} mt-3`} href={q("versions", "trust")}>버전 비교하기 <ArrowRight size={14} aria-hidden /></Link>
           </Card>

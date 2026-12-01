@@ -2,6 +2,7 @@
 import { saveVerifiedDownload } from "@/lib/integrity";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Code2, Copy, Download, Search } from "lucide-react";
+import { groupByPrefix } from "@/lib/aggregate";
 import { Segmented } from "./ui/segmented";
 import { api, ApiError, unwrap } from "@/api/client";
 import type { components } from "@/api/generated/schema";
@@ -189,9 +190,11 @@ function CodeBlock({ name, code }: { name: string; code: string }) {
 export function ModuleUse({
   detail,
   version,
+  onOpenIntegrity,
 }: {
   detail: Detail;
   version: Version;
+  onOpenIntegrity?: () => void;
 }) {
   const variables = useMemo(
     () => ((version.variables || []) as Variable[]).filter((v) => v.name),
@@ -273,18 +276,8 @@ export function ModuleUse({
   const shownOptional = optional.filter(matches);
   const shown = [...shownRequired, ...shownOptional];
   // 이름 접두어(예: vpc_, subnet_)를 3개 이상 공유하면 한 묶음으로 만든다. 나머지는 "고급 설정".
-  const groups = (() => {
-    const prefix = (v: Variable) => v.name.split("_")[0];
-    const count = new Map<string, number>();
-    for (const v of shownOptional) count.set(prefix(v), (count.get(prefix(v)) ?? 0) + 1);
-    const named = new Map<string, Variable[]>();
-    const rest: Variable[] = [];
-    for (const v of shownOptional) {
-      if ((count.get(prefix(v)) ?? 0) >= 3 && v.name.includes("_")) named.set(`${prefix(v)}_*`, [...(named.get(`${prefix(v)}_*`) ?? []), v]);
-      else rest.push(v);
-    }
-    return [...named, ...(rest.length ? [["고급 설정", rest] as [string, Variable[]]] : [])];
-  })();
+  const { groups: named, rest } = groupByPrefix(shownOptional);
+  const groups = [...named, ...(rest.length ? [["고급 설정", rest] as [string, Variable[]]] : [])];
 
   const field = (variable: Variable) => (
     <Field
@@ -409,6 +402,11 @@ export function ModuleUse({
                   tone={busy ? "info" : zipHash ? "ok" : "danger"}
                   title={downloadState}
                 >
+                  {!busy && !zipHash && onOpenIntegrity && (
+                    <button type="button" onClick={onOpenIntegrity} className="mt-2 inline-flex h-ctl-sm items-center rounded-r6 border border-current px-3 text-13 font-semibold">
+                      무결성 상세 열기
+                    </button>
+                  )}
                   {busy && <span className="mt-1 block h-2 overflow-hidden rounded-full bg-line"><i className="block h-full w-1/3 animate-pulse rounded-full bg-brand" /></span>}
                   {!busy && zipHash && "서버가 기록한 해시와 내려받은 ZIP의 SHA-256이 일치합니다."}
                 </Alert>

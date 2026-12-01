@@ -7,6 +7,7 @@ import { api, unwrap } from "@/api/client";
 import type { components } from "@/api/generated/schema";
 import { useApi } from "@/api/hooks";
 import { ChevronDown, Lock, LockOpen } from "lucide-react";
+import { countBy } from "@/lib/aggregate";
 import { ChartLegend, Sankey, type SankeyLink } from "./scan-visuals";
 import { Donut } from "./ui/charts";
 import { Button } from "./ui/button";
@@ -43,7 +44,7 @@ function FindingHeat({ id, scanner, scope, severity, ruleId, resourceType, onPic
   const { all, complete } = r.data;
   if (!all.length) return null;
   const file = (f: Finding) => (f.file_path || "(파일 없음)").split("/").pop()!;
-  const count = (key: (f: Finding) => string) => { const m = new Map<string, number>(); for (const f of all) m.set(key(f), (m.get(key(f)) ?? 0) + 1); return [...m].sort((x, y) => y[1] - x[1]); };
+  const count = (key: (f: Finding) => string) => countBy(all, key);
   const rules = count((f) => f.rule_id).slice(0, 8).map(([k]) => k);
   const files = count(file).slice(0, 6).map(([k]) => k);
   const cell = (rule: string, fl: string) => all.filter((f) => f.rule_id === rule && file(f) === fl).length;
@@ -507,6 +508,21 @@ export function TraceForm({ id }: { id: string }) {
           {result.truncated && (
             <p>탐색 한도에 도달했습니다. 결과는 일부 경로입니다.</p>
           )}
+          {result.found && (result.paths?.length ?? 0) > 0 && (
+            <ol aria-label="추적 경로" className="mb-3 space-y-2">
+              {result.paths.slice(0, 3).map((pth, i) => (
+                <li key={i} className="flex flex-wrap items-center gap-2">
+                  {pth.map((n, j) => (
+                    <span key={n.id + j} className="flex items-center gap-2">
+                      <span className={`inline-flex h-ctl-sm items-center rounded-r6 border px-2 font-mono text-12 ${j === 0 ? "border-sev-high bg-surface text-sev-high-fg" : "border-brand/40 bg-brand-soft text-brand-text"}`}>{n.address}</span>
+                      {j < pth.length - 1 && <span aria-hidden className="text-ink-3">→</span>}
+                    </span>
+                  ))}
+                </li>
+              ))}
+            </ol>
+          )}
+          <p className="mb-2 text-13 text-ink-3">탐색 한도에 도달하면 &lsquo;일부 경로&rsquo;임을 표시합니다.</p>
           <TraceGraph key={JSON.stringify(result)} result={result} />
         </div>
       )}
@@ -519,28 +535,36 @@ const groupOf = (address: string) => {
   if (m) return m[1] === "module" ? "module.*" : `${m[1]}.*`;
   return address.split(".")[0] ? `${address.split(".")[0]}.*` : address;
 };
-const sinkWords: Record<string, string> = { UNKNOWN: "분류 없음" };
-/** 흐름 edge 를 3열로 합친다: 출발 묶음 → 경유 엔티티(도착 노드의 묶음) → 도착 노드의 sink_category.
- * 세 값 모두 API(FlowNode)의 실제 필드에서 오고, 불투명·해석 불가는 마지막 열의 빗금 묶음으로 남긴다. */
+/** 흐름 edge 를 실제 2단계 연결로 합친다. 한 edge 의 도착 엔티티(entity_address)에서 다음 edge 가 출발하면 그 엔티티가 "경유"다.
+ * 출발 묶음 → 경유 엔티티 묶음 → 다음 도착 묶음. 이어지는 edge 가 없으면 "여기서 끝"으로 남기고, 불투명·해석 불가는 빗금 묶음이다.
+ * 값은 연결 경로 수이며 모두 FlowResponse 의 실제 필드에서 온다. */
 export function flowLinks(page: Pick<FlowPage, "nodes" | "edges">): SankeyLink[] {
   const byAddr = new Map(page.nodes.map((n) => [n.address, n]));
+  const entity = (addr: string) => byAddr.get(addr)?.entity_address ?? addr.split(".").slice(0, 2).join(".");
+  const outgoing = new Map<string, typeof page.edges>();
+  for (const e of page.edges) outgoing.set(entity(e.source), [...(outgoing.get(entity(e.source)) ?? []), e]);
   const m = new Map<string, SankeyLink>();
   const add = (l: SankeyLink) => {
     const k = `${l.col}|${l.from}|${l.to}|${l.kind}`;
     const prev = m.get(k);
     m.set(k, prev ? { ...prev, value: prev.value + l.value } : l);
   };
-  for (const e of page.edges) {
-    const t = byAddr.get(e.target);
-    const src = byAddr.get(e.source);
+  const isOpaque = (e: (typeof page.edges)[number]) => {
     const meta = (e.metadata ?? {}) as Record<string, unknown>;
-    const opaque = meta.opaque === true || meta.external === true || meta.resolved === false || t?.opaque || t?.external || t?.resolved === false;
-    const from = groupOf(e.source);
-    const via = groupOf(e.target);
-    const sink = opaque ? "외부 불투명·해석 불가" : (t?.sink_category ? (sinkWords[t.sink_category] ?? t.sink_category) : "분류 없음");
-    const kind: SankeyLink["kind"] = opaque ? "opaque" : src?.source_category === "DATA_SOURCE" ? "source" : "normal";
-    add({ from, to: via, value: 1, kind, col: 0 });
-    add({ from: via, to: sink, value: 1, kind, col: 1 });
+    const t = byAddr.get(e.target);
+    return meta.opaque === true || meta.external === true || meta.resolved === false || !!(t?.opaque || t?.external || t?.resolved === false);
+  };
+  for (const e of page.edges) {
+    const via = groupOf(entity(e.target));
+    const next = (outgoing.get(entity(e.target)) ?? []).filter((x) => x.id !== e.id);
+    const src = byAddr.get(e.source);
+    const kind: SankeyLink["kind"] = isOpaque(e) ? "opaque" : src?.source_category === "DATA_SOURCE" ? "source" : "normal";
+    const ends = next.length ? next.map((x) => (isOpaque(x) ? "외부 불투명·해석 불가" : groupOf(x.target))) : [isOpaque(e) ? "외부 불투명·해석 불가" : "여기서 끝"];
+    for (const end of ends) {
+      const k2: SankeyLink["kind"] = end.includes("불투명") ? "opaque" : kind;
+      add({ from: groupOf(e.source), to: via, value: 1, kind: k2, col: 0 });
+      add({ from: via, to: end, value: 1, kind: k2, col: 1 });
+    }
   }
   return [...m.values()];
 }
@@ -556,7 +580,7 @@ function FlowSankey({ data, all, onLoadAll, onNode }: { data: FlowPage & { compl
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-16 font-semibold">데이터는 변수에서 리소스를 거쳐 출력과 인스턴스로 흐릅니다</h2>
-          <p className="mt-1 text-13 text-ink-3"><Term k="데이터 흐름">데이터 흐름</Term>: source → 경유 엔티티 → sink 분류 · 띠 굵기 = 흐름 수 · 노드를 누르면 흐름 목록 필터</p>
+          <p className="mt-1 text-13 text-ink-3"><Term k="데이터 흐름">데이터 흐름</Term>: 출발 → 경유 엔티티 → 이어지는 도착 · 띠 굵기 = 연결 경로 수 · 노드를 누르면 흐름 목록 필터</p>
         </div>
         <Segmented value={table ? "table" : "chart"} onChange={(v) => setTable(v === "table")} label="Sankey 보기 방식" options={[{ value: "chart", label: "차트" }, { value: "table", label: "표로 보기" }]} />
       </div>
@@ -565,7 +589,7 @@ function FlowSankey({ data, all, onLoadAll, onNode }: { data: FlowPage & { compl
         {table ? (
           <table className="w-full text-13">
             <thead><tr><th className="py-2 text-left text-ink-3">구간</th><th className="text-left text-ink-3">출발</th><th className="text-left text-ink-3">도착</th><th className="text-right text-ink-3">흐름 수</th></tr></thead>
-            <tbody>{links.sort((a, b) => b.value - a.value).map((l, i) => <tr key={i} className="border-t border-line"><td className="py-2 text-ink-3">{l.col === 1 ? "경유 → sink" : "출발 → 경유"}</td><td className="font-mono text-12">{l.from}</td><td className="font-mono text-12">{l.to}</td><td className="text-right tabular-nums">{l.value}</td></tr>)}</tbody>
+            <tbody>{links.sort((a, b) => b.value - a.value).map((l, i) => <tr key={i} className="border-t border-line"><td className="py-2 text-ink-3">{l.col === 1 ? "경유 → 도착" : "출발 → 경유"}</td><td className="font-mono text-12">{l.from}</td><td className="font-mono text-12">{l.to}</td><td className="text-right tabular-nums">{l.value}</td></tr>)}</tbody>
           </table>
         ) : (
           <div className="min-w-[640px]"><Sankey links={links} onNode={onNode} /></div>
@@ -574,7 +598,7 @@ function FlowSankey({ data, all, onLoadAll, onNode }: { data: FlowPage & { compl
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <Notice tone={partialRange ? "warning" : "info"} title={partialRange ? `집계 범위: 흐름 ${total}개 중 ${loaded}개만 반영됨` : `집계 범위: 흐름 ${total}개 전체`}>
-            흐름 edge 를 출발 묶음 → 경유 엔티티 → sink 분류(FlowNode.sink_category)로 합칩니다. 불투명(opaque)·해석 불가(resolved=false)는 빗금 구간으로 남깁니다.
+            한 흐름의 도착 엔티티에서 다음 흐름이 출발하는 실제 2단계 연결(entity_address로 이음)만 경유로 셉니다. 이어지는 흐름이 없으면 "여기서 끝"입니다. 불투명(opaque)·해석 불가(resolved=false)는 빗금 구간으로 남깁니다.
           </Notice>
         </div>
         {partialRange && !all && <Button variant="secondary" onClick={onLoadAll}>전체 연결 불러오기</Button>}

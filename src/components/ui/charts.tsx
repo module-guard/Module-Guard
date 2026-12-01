@@ -1,5 +1,5 @@
 "use client";
-import { Cell, Pie, PieChart } from "recharts";
+import { Cell, Pie, PieChart, Tooltip } from "recharts";
 import { cn } from "@/lib/utils";
 
 export const sevColors = {
@@ -22,13 +22,14 @@ const order = ["critical", "high", "medium", "low", "info", "unknown"] as const;
 export type Counts = Record<(typeof order)[number], number>;
 
 /** pen.dev Donut: 가운데에 값과 라벨. 모두 0이면 빈 고리만 그린다. */
-export function Donut({ data, value, label, size = 160, thickness = 20 }: { data: { key: string; value: number; color: string }[]; value: string | number; label: string; size?: number; thickness?: number }) {
+export function Donut({ data, value, label, size = 160, thickness = 20 }: { data: { key: string; value: number; color: string; name?: string }[]; value: string | number; label: string; size?: number; thickness?: number }) {
   const sum = data.reduce((a, d) => a + d.value, 0);
   const shown = sum ? data.filter((d) => d.value > 0) : [{ key: "empty", value: 1, color: "#E7E9F2" }];
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={`${label} ${value}`}>
       <PieChart width={size} height={size}>
-        <Pie data={shown} dataKey="value" innerRadius={size / 2 - thickness} outerRadius={size / 2} startAngle={90} endAngle={-270} stroke="none" isAnimationActive={false}>
+        <Tooltip formatter={(v: number, _n: string, item: { payload?: { name?: string; key?: string } }) => [v, item.payload?.name ?? item.payload?.key ?? ""]} separator=": " wrapperStyle={{ zIndex: 20 }} />
+        <Pie data={shown} nameKey="name" dataKey="value" innerRadius={size / 2 - thickness} outerRadius={size / 2} startAngle={90} endAngle={-270} stroke="none" isAnimationActive={false}>
           {shown.map((d) => <Cell key={d.key} fill={d.color} />)}
         </Pie>
       </PieChart>
@@ -44,7 +45,7 @@ export function Donut({ data, value, label, size = 160, thickness = 20 }: { data
 export function SeverityDonut({ counts, total }: { counts: Counts; total: number }) {
   return (
     <div className="flex flex-wrap items-center gap-6">
-      <Donut data={order.map((k) => ({ key: k, value: counts[k], color: sevColors[k] }))} value={total} label="탐지" />
+      <Donut data={order.map((k) => ({ key: k, name: sevLabels[k], value: counts[k], color: sevColors[k] }))} value={total} label="탐지" />
       <ul className="space-y-1.5 text-13">
         {order.map((k) => (
           <li key={k} className="flex items-center gap-2">

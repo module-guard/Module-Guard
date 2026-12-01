@@ -246,6 +246,7 @@ function Security({ base, version }: { base: string; version: Version }) {
 }
 
 function Versions({ base, detail }: { base: string; detail: Detail }) {
+  const [table, setTable] = useState(false);
   const max = Math.max(1, ...detail.versions.map((v) => v.scan?.summary.total ?? 0));
   return (
     <div className="space-y-4">
@@ -256,11 +257,35 @@ function Versions({ base, detail }: { base: string; detail: Detail }) {
         </div>
         <Link href={`${base}?${tabQuery("versions", "trust")}`} className={buttonVariants()}>두 버전 비교</Link>
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+      <Segmented label="버전 보기 방식" value={table ? "table" : "chart"} onChange={(v) => setTable(v === "table")} options={[{ value: "chart", label: "차트" }, { value: "table", label: "표로 보기" }]} />
+      {detail.versions.length === 1 && <p className="text-13 text-ink-3">버전이 1개뿐이라 추이는 두 번째 버전이 등록되면 나타납니다.</p>}
+      </div>
       <div role="group" aria-label="심각도 범례" className="flex flex-wrap gap-4 text-13 text-ink-2">
         {["Critical", "High", "Medium", "Low", "Info", "미분류"].map((l, i) => (
           <span key={l} className="flex items-center gap-1.5"><i className={`h-3 w-3 rounded-sm ${i === 5 ? "hatch" : ""}`} style={i === 5 ? undefined : { background: ["#DC2626", "#EA580C", "#D97706", "#2563EB", "#64748B"][i] }} />{l}</span>
         ))}
       </div>
+    {table ? (
+      <div className="overflow-x-auto rounded-r10 border border-line bg-surface">
+        <table className="w-full text-13" aria-label="버전별 탐지 표">
+          <thead><tr>{["버전", "등록", "Critical", "High", "Medium", "Low", "Info", "미분류", "무결성"].map((h) => <th key={h} className="whitespace-nowrap bg-canvas px-4 py-3 text-left font-semibold text-ink-3">{h}</th>)}</tr></thead>
+          <tbody>
+            {detail.versions.map((v, i) => {
+              const c = v.scan?.summary;
+              return (
+                <tr key={`${v.version}:${i}`} className="border-t border-line">
+                  <td className="px-4 py-3 font-semibold">{v.version}</td>
+                  <td className="px-4 py-3"><Time value={v.created_at} /></td>
+                  {[c?.critical, c?.high, c?.medium, c?.low, c?.info, c?.unknown].map((n, k) => <td key={k} className="px-4 py-3 tabular-nums">{n ?? "—"}</td>)}
+                  <td className="px-4 py-3"><IntegrityBadge info={v.integrity} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    ) : (
     <ul className="divide-y divide-line overflow-hidden rounded-r10 border border-line bg-surface">
       {detail.versions.map((v, i) => (
         <li key={`${v.version}:${i}`} className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -292,6 +317,7 @@ function Versions({ base, detail }: { base: string; detail: Detail }) {
         </li>
       ))}
     </ul>
+    )}
       <p className="text-13 text-ink-3">등록 실패·검사 중 버전도 숨기지 않고 목록에 표시합니다. 막대는 각 버전의 본체 탐지 기준입니다.</p>
     </div>
   );
@@ -478,7 +504,7 @@ export function ModulePage({ owner, name }: { owner: string; name: string }) {
         <EmptyState title="아직 등록된 버전이 없습니다." />
       ) : group === "use" && view === "use" ? (
         v.state === "STORED" ? (
-          <ModuleUse key={`${d.owner}/${d.name}@${v.version}`} detail={d} version={v} />
+          <ModuleUse key={`${d.owner}/${d.name}@${v.version}`} detail={d} version={v} onOpenIntegrity={() => setDrawer(true)} />
         ) : (
           <EmptyState title="등록이 끝난 버전만 사용할 수 있습니다." />
         )
