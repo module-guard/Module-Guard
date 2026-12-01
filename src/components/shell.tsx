@@ -23,7 +23,7 @@ function LoginError() {
     window.history.replaceState(null, "", url);
   }, []);
   return message ? (
-    <p role="alert" className="mb-5 rounded bg-red-50 px-4 py-3 text-red-700">
+    <p role="alert" className="mb-5 rounded-r10 bg-sev-critical-bg px-4 py-3 text-sev-critical-fg">
       {message}
     </p>
   ) : null;
@@ -39,12 +39,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <AuthProvider>
       <div className="min-h-screen">
         <TopNav />
-        <main className="mx-auto max-w-[1280px] px-4 py-7 sm:px-8 sm:py-8">
+        <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-8 sm:py-8">
           <LoginError />
           {back && (
             <Link
               href={back.href}
-              className="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-navy"
+              className="mb-4 inline-flex items-center gap-1.5 text-14 text-ink-2 hover:text-navy"
             >
               <ArrowLeft size={15} />
               {back.label}

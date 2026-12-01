@@ -30,7 +30,7 @@ export function StatusDot() {
   }, []);
   const { health, down } = state;
   const ok = health?.status === "ok";
-  const text = down ? "연결 끊김" : health && !ok ? "점검 필요" : "";
+  const text = down ? "연결 끊김" : health && !ok ? "점검 필요" : ok ? "시스템 정상" : "확인 중";
   const detail = down
     ? "백엔드에 연결할 수 없습니다."
     : health
@@ -47,17 +47,17 @@ export function StatusDot() {
     <Tooltip content={detail}>
       <button
         type="button"
-        aria-label={`시스템 상태: ${text || (ok ? "정상" : "확인 중")}`}
-        className="flex h-8 cursor-default items-center gap-2 rounded-full px-2 text-xs text-red-700"
+        aria-label={`시스템 상태: ${text}`}
+        className="flex h-ctl-sm cursor-default items-center gap-2 whitespace-nowrap rounded-r6 px-2 text-13 text-ink-2"
       >
         <span
           className={cn(
-            "h-2.5 w-2.5 rounded-full",
+            "h-2 w-2 rounded-full",
             down || (health && !ok)
-              ? "bg-red-500"
+              ? "bg-sev-critical"
               : ok
-                ? "bg-emerald-500"
-                : "bg-slate-300",
+                ? "bg-ok"
+                : "bg-line-strong",
           )}
         />
         {text}
