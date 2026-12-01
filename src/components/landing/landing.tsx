@@ -101,6 +101,7 @@ export function Landing() {
                   className="h-auto w-full"
                 />
               </div>
+              <p className="mt-3 text-13 text-white/50">예시 화면 · 테스트 데이터입니다. 실제 서비스의 검사 결과가 아닙니다.</p>
             </Reveal>
           </section>
         ))}

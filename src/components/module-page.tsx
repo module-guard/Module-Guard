@@ -125,8 +125,18 @@ function Security({ base, version }: { base: string; version: Version }) {
       </div>
     );
   const s = scan.summary;
+  const example = scan.scope_summary?.example;
+  const tools = Object.entries(version.scanner_breakdown ?? {});
+  const toolMax = Math.max(1, ...tools.map(([, n]) => n));
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-24 font-bold">보안</h2>
+          <p className="mt-1 text-14 text-ink-2">본체 탐지를 한눈에 보고, 규칙·파일 근거는 검사 상세에서 탐색합니다.</p>
+        </div>
+        <Link href={`${base}/scans/${scan.id}`} className={buttonVariants()}>검사 상세 열기</Link>
+      </div>
       <SecurityBadge
         criticalRules={version.critical_rules}
         highRules={version.high_rules}
@@ -137,28 +147,52 @@ function Security({ base, version }: { base: string; version: Version }) {
         version={version.version}
         scannedAt={scan.finished_at || scan.created_at}
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="탐지" value={s.total} sub="본체 기준, 예제 제외" />
-        <StatTile label="Critical" value={s.critical} />
-        <StatTile label="High" value={s.high} />
-        <StatTile label="미분류" value={s.unknown} sub="심각도를 제공하지 않은 탐지" />
+      {scan.partial_result && (
+        <Alert tone="warning" title="부분 분석 — 탐지 건수는 분석된 범위만 반영합니다">
+          탐지 0건이어도 미분석 구간의 안전을 뜻하지 않습니다. 분석 범위와 누락 원인은 검사 상세 요약에서 확인할 수 있습니다.
+        </Alert>
+      )}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <StatTile label="본체 탐지" value={s.total} sub="탐지 건수 (규칙 종류 수와 다름)" />
+        <StatTile label="Critical" value={s.critical} sub="즉시 확인 필요" />
+        <StatTile label="미분류" value={s.unknown} sub="검사 도구가 심각도를 주지 않음" />
+        <StatTile label="예제에서 별도" value={example?.total ?? 0} sub="배지·위 숫자에 포함 안 됨" />
       </div>
+      <Card
+        title={<>위험도 분포 <span className="ml-1 text-13 font-normal tabular-nums text-ink-3">탐지 {s.total}</span></>}
+        desc={`Critical ${s.critical}건과 High ${s.high}건이 본체에서 탐지됐습니다 · 미분류는 비율 계산에서 빠지지 않고 빗금 구간으로 따로 표시합니다`}
+      >
+        <SeverityDonut counts={counts(s)} total={s.total} />
+        <SeverityStackBar counts={counts(s)} className="mt-4" />
+        <ExampleNote summary={scan.scope_summary} />
+      </Card>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={<>위험도 분포 <span className="ml-1 text-13 font-normal tabular-nums text-ink-3">탐지 {s.total}</span></>}>
-          <SeverityDonut counts={counts(s)} total={s.total} />
-          <SeverityStackBar counts={counts(s)} className="mt-4" />
-          <ExampleNote summary={scan.scope_summary} />
+        <Card title="검사 도구별" desc="검사 도구별 탐지 수 (scanner_breakdown)">
+          {tools.length ? (
+            <ul className="space-y-3">
+              {tools.map(([k, n]) => (
+                <li key={k} className="grid grid-cols-[8rem_minmax(0,1fr)_2.5rem] items-center gap-3 text-13">
+                  <span className="font-mono text-ink-2">{scannerNames[k] || k}</span>
+                  <span className="h-2.5 overflow-hidden rounded-full bg-line"><i className="block h-full rounded-full bg-brand" style={{ width: `${(n / toolMax) * 100}%` }} /></span>
+                  <strong className="text-right tabular-nums">{n}</strong>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-13 text-ink-3">검사 도구별 집계가 없습니다.</p>
+          )}
         </Card>
-        {version.scanner_breakdown && (
-          <Card title="검사 도구별">
-            {Object.entries(version.scanner_breakdown).map(([k, v]) => (
-              <p key={k} className="flex justify-between border-t border-line py-2 text-14 first:border-0">
-                <span className="text-ink-2">{scannerNames[k] || k}</span>
-                <strong className="tabular-nums">{v}</strong>
-              </p>
-            ))}
-          </Card>
-        )}
+        <Card title="예제·테스트 탐지 (본체와 분리)" desc="examples/ · tests/ 아래에서 나온 탐지입니다">
+          {example?.total ? (
+            <>
+              <SeverityStackBar counts={{ critical: example.critical, high: example.high, medium: example.medium, low: 0, info: 0, unknown: 0 }} />
+              <p className="mt-3 text-13 text-ink-2">Critical {example.critical} · High {example.high} · Medium {example.medium}</p>
+              <Link href={`${base}/scans/${scan.id}`} className="mt-2 inline-block text-13 font-semibold text-brand-text hover:underline">예제 탐지 보기 →</Link>
+            </>
+          ) : (
+            <p className="text-13 text-ink-3">예제·테스트에서 나온 탐지가 없습니다.</p>
+          )}
+        </Card>
       </div>
       <Link href={`${base}/scans/${scan.id}`} className="inline-block text-14 font-semibold text-brand-text hover:underline">상세 보기 →</Link>
     </div>
@@ -168,6 +202,19 @@ function Security({ base, version }: { base: string; version: Version }) {
 function Versions({ base, detail }: { base: string; detail: Detail }) {
   const max = Math.max(1, ...detail.versions.map((v) => v.scan?.summary.total ?? 0));
   return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-24 font-bold">버전·출처</h2>
+          <p className="mt-1 text-14 text-ink-2">버전별 탐지 추이와 출처 근거를 확인하고 두 버전을 비교합니다.</p>
+        </div>
+        <Link href={`${base}?${tabQuery("versions", "trust")}`} className={buttonVariants()}>두 버전 비교</Link>
+      </div>
+      <ul aria-label="심각도 범례" className="flex flex-wrap gap-4 text-13 text-ink-2">
+        {["Critical", "High", "Medium", "Low", "Info", "미분류"].map((l, i) => (
+          <li key={l} className="flex items-center gap-1.5"><i className={`h-3 w-3 rounded-sm ${i === 5 ? "hatch" : ""}`} style={i === 5 ? undefined : { background: ["#DC2626", "#EA580C", "#D97706", "#2563EB", "#64748B"][i] }} />{l}</li>
+        ))}
+      </ul>
     <ul className="divide-y divide-line overflow-hidden rounded-r10 border border-line bg-surface">
       {detail.versions.map((v, i) => (
         <li key={`${v.version}:${i}`} className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -199,6 +246,8 @@ function Versions({ base, detail }: { base: string; detail: Detail }) {
         </li>
       ))}
     </ul>
+      <p className="text-13 text-ink-3">등록 실패·검사 중 버전도 숨기지 않고 목록에 표시합니다. 막대는 각 버전의 본체 탐지 기준입니다.</p>
+    </div>
   );
 }
 
@@ -247,7 +296,7 @@ export function ModulePage({ owner, name }: { owner: string; name: string }) {
   const trailing = "text-13 text-ink-3";
   return (
     <div className="page-enter">
-      <nav aria-label="경로" className="mb-4 flex items-center gap-2 text-13 text-ink-3">
+      <nav aria-label="경로" className="mb-4 flex items-center gap-2 text-13 text-ink-3 max-sm:hidden">
         <Link href="/explore" className="hover:text-navy">탐색</Link>
         <ChevronRight size={14} aria-hidden />
         <Link href={`/@${d.owner}`} className="hover:text-navy">@{d.owner}</Link>
@@ -257,7 +306,7 @@ export function ModulePage({ owner, name }: { owner: string; name: string }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="break-all text-32 font-bold">
+            <h1 className="break-all text-24 font-bold sm:text-32">
               <Link className="font-normal text-ink-3 hover:text-brand-text" href={`/@${d.owner}`}>@{d.owner}</Link>
               <span className="font-normal text-ink-3"> / </span>
               {d.name}
@@ -278,9 +327,9 @@ export function ModulePage({ owner, name }: { owner: string; name: string }) {
           </div>
           {d.description && <p className="mt-2 max-w-3xl text-14 text-ink-2">{d.description}</p>}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {v?.state === "STORED" && (
-            <Link href={href("use")} className={buttonVariants()}>
+            <Link href={href("use")} className={`${buttonVariants()} max-sm:w-full`}>
               <Code2 aria-hidden /> 사용하기
             </Link>
           )}

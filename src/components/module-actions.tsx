@@ -17,7 +17,7 @@ import {
 type Detail = components["schemas"]["RepositoryDetail"];
 const NAME = /^[a-z0-9][a-z0-9_-]{0,99}$/;
 const action =
-  "flex h-ctl-md items-center gap-2 whitespace-nowrap rounded-r6 border border-line-strong bg-surface px-4 text-14 font-semibold text-navy hover:bg-canvas";
+  "flex h-ctl-md items-center justify-center gap-2 whitespace-nowrap rounded-r6 border border-line-strong bg-surface px-4 text-14 font-semibold text-navy hover:bg-canvas max-sm:flex-1";
 
 export function StarButton({ detail }: { detail: Detail }) {
   const { user, loginAvailable } = useAuth();

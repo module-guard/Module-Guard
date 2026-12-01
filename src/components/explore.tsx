@@ -66,7 +66,7 @@ export function Explore() {
     router.replace(next.size ? `${pathname}?${next}` : pathname);
   };
   const selectClass =
-    "h-ctl-md appearance-none rounded-r6 border border-line-strong bg-surface pl-3 pr-9 text-14 text-ink focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30";
+    "h-ctl-md w-full appearance-none sm:w-auto rounded-r6 border border-line-strong bg-surface pl-3 pr-9 text-14 text-ink focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30";
   return (
     <div className="page-enter">
       <h1 className="text-32 font-bold">탐색</h1>
@@ -74,14 +74,14 @@ export function Explore() {
         Terraform 모듈을 찾고, 보안·분석 상태를 비교해 보세요.
       </p>
       <form
-        className="mt-6 flex flex-wrap gap-2"
+        className="mt-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
           update({ q: text.trim() });
         }}
       >
-        <label className="relative min-w-0 flex-[1_1_16rem]">
+        <label className="relative col-span-2 min-w-0 sm:flex-[1_1_16rem]">
           <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-3 text-ink-3" />
           <input
             aria-label="모듈 검색"
@@ -92,7 +92,7 @@ export function Explore() {
             onChange={(e) => setText(e.target.value)}
           />
         </label>
-        <span className="relative">
+        <span className="relative block">
           <select
             aria-label="Provider"
             className={selectClass}
@@ -106,7 +106,7 @@ export function Explore() {
           </select>
           <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-3 top-3 text-ink-3" />
         </span>
-        <span className="relative">
+        <span className="relative block">
           <select
             aria-label="정렬"
             className={selectClass}
@@ -123,7 +123,7 @@ export function Explore() {
           </select>
           <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-3 top-3 text-ink-3" />
         </span>
-        <Button type="submit">
+        <Button type="submit" className="max-sm:hidden">
           <Search /> 검색
         </Button>
       </form>

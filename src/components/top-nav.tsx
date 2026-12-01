@@ -6,10 +6,12 @@ import { usePathname } from "next/navigation";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
   CircleSlash,
+  FlaskConical,
   Github,
   House,
   LogOut,
   Menu as MenuIcon,
+  Search,
   Upload,
   UserRound,
   X,
@@ -22,13 +24,13 @@ import { StatusDot } from "./status-dot";
 import { Tooltip } from "./ui/tooltip";
 const devMode = process.env.NEXT_PUBLIC_ENABLE_TEST_UI === "true";
 const items = (signedIn: boolean) => [
-  { href: "/explore", title: "탐색", match: ["/explore"] },
-  ...(signedIn ? [{ href: "/home", title: "내 홈", match: ["/home"] }] : []),
+  { href: "/explore", title: "탐색", match: ["/explore"], Icon: Search },
+  ...(signedIn ? [{ href: "/home", title: "내 홈", match: ["/home"], Icon: House }] : []),
   // 로그인 없는 직접 검사와 개발 검증 화면은 개발 모드에서만 보인다.
   ...(devMode
     ? [
-        { href: "/scan", title: "새 검사", match: ["/scan", "/scans"] },
-        { href: "/dev/analysis-test", title: "개발 검증", match: ["/dev"] },
+        { href: "/scan", title: "새 검사", match: ["/scan", "/scans"], Icon: FlaskConical },
+        { href: "/dev/analysis-test", title: "개발 검증", match: ["/dev"], Icon: FlaskConical },
       ]
     : []),
 ];
@@ -163,6 +165,7 @@ export function TopNav() {
               : "text-ink-2 hover:bg-canvas hover:text-navy",
           )}
         >
+          {mobile && <item.Icon size={16} aria-hidden className="mr-3 text-ink-3" />}
           {item.title}
         </Link>
       );
@@ -171,7 +174,7 @@ export function TopNav() {
     <header className="sticky top-0 z-40 border-b border-line bg-white">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-4 sm:px-8">
         <button
-          className="-ml-1 p-1 lg:hidden"
+          className="-ml-1 flex h-ctl-md w-ctl-md items-center justify-center rounded-r6 border border-line-strong lg:hidden"
           onClick={() => setOpen(!open)}
           aria-label={open ? "메뉴 닫기" : "메뉴 열기"}
           aria-expanded={open}
@@ -190,7 +193,7 @@ export function TopNav() {
         </nav>
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
           <StatusDot />
-          <PublishLink />
+          <span className="max-sm:hidden"><PublishLink /></span>
           <Account />
         </div>
       </div>
@@ -200,6 +203,16 @@ export function TopNav() {
           aria-label="주 메뉴"
         >
           {links(true)}
+          {user && (
+            <Link
+              href="/new"
+              onClick={() => setOpen(false)}
+              className="flex h-ctl-md items-center rounded-r6 px-3 text-14 text-ink-2 hover:bg-canvas sm:hidden"
+            >
+              <Upload size={16} aria-hidden className="mr-3 text-ink-3" />
+              올리기
+            </Link>
+          )}
         </nav>
       )}
     </header>
