@@ -1,9 +1,10 @@
 "use client";
 import { IntegrityBadge } from "./module-integrity";
 import { useRef, useState } from "react";
+import { Stepper } from "./ui/stepper";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { FileArchive, Github } from "lucide-react";
+import { FileArchive, FileCheck2, Github, Package, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { api, ApiError, slowApi, unwrap } from "@/api/client";
 import { explainScanError } from "@/api/errors";
 import type { components } from "@/api/generated/schema";
@@ -561,9 +562,24 @@ export function Publish() {
   };
   // 모듈 페이지의 "새 버전 올리기"가 넘겨 준 모듈 이름.
   const repository = query.get("repository") || undefined;
+  const steps = [
+    { title: "소스 선택", desc: "정할 곳을 고릅니다" },
+    { title: "확인", desc: "파일·비밀값 검사" },
+    { title: "설정", desc: "이름·공개 여부" },
+    { title: "검사", desc: "정적 분석" },
+  ];
+  const info = [
+    [FileCheck2, "확인", "파일 구성과 비밀값을 먼저 확인합니다. 이 단계에서는 아무것도 공개되지 않습니다."],
+    [SlidersHorizontal, "설정", "이름·설명·공개 여부를 정합니다."],
+    [ShieldCheck, "검사", "보안 설정·공급망·데이터 흐름을 정적으로 분석합니다. Terraform은 실행하지 않습니다."],
+    [Package, "등록", "검사가 끝나면 모듈 페이지가 생기고, 실패하면 등록되지 않고 내 홈에서 다시 시도할 수 있습니다."],
+  ] as const;
   return (
-    <div className="page-enter mx-auto max-w-2xl">
-      <h1>{repository ? "새 버전 올리기" : "올리기"}</h1>
+    <div className="page-enter">
+      <h1 className="text-32 font-bold">{repository ? "새 버전 올리기" : "올리기"}</h1>
+      <p className="mt-2 text-14 text-ink-2">
+        Terraform 모듈을 올려 검사하고 공유합니다. 올리기 전에 파일과 비밀값을 먼저 확인합니다.
+      </p>
       {repository && user && (
         <p className="mt-2 text-ink-2">
           <Link
@@ -586,17 +602,39 @@ export function Publish() {
         </p>
       ) : (
         <>
-          {report ? (
-            <Review
-              report={report}
-              name={retry.name}
-              repository={repository}
-              onBack={() => setReport(undefined)}
-            />
-          ) : (
-            <Source key={retry.url} url={retry.url} onReady={setReport} />
-          )}
-          <MyModules owner={user.login} />
+          <div className="mt-6">
+            <Stepper steps={steps} current={report ? 3 : 1} />
+          </div>
+          <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="min-w-0">
+              {report ? (
+                <Review
+                  report={report}
+                  name={retry.name}
+                  repository={repository}
+                  onBack={() => setReport(undefined)}
+                />
+              ) : (
+                <Source key={retry.url} url={retry.url} onReady={setReport} />
+              )}
+              <MyModules owner={user.login} />
+            </div>
+            <aside aria-label="올린 뒤의 진행" className="h-fit rounded-r10 border border-line bg-surface p-4">
+              <h2 className="text-16 font-semibold">올린 뒤에는 이렇게 진행됩니다</h2>
+              <p className="mt-1 text-13 text-ink-3">언제 무엇이 공개되는지 미리 알려 드립니다.</p>
+              <ul className="mt-4 space-y-4">
+                {info.map(([Icon, title, text]) => (
+                  <li key={title} className="flex gap-3">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-r6 bg-brand-soft text-brand"><Icon size={16} aria-hidden /></span>
+                    <div>
+                      <p className="text-14 font-semibold">{title}</p>
+                      <p className="text-13 text-ink-2">{text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </aside>
+          </div>
         </>
       )}
     </div>
