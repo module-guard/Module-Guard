@@ -81,7 +81,7 @@ test("module page: README, interface, security badge, versions and a new version
     "@dev-user / page-module",
   );
   await expect(page.getByText("Module page e2e")).toBeVisible();
-  await expect(page.getByText("주요 위험 없음").first()).toBeVisible();
+  await expect(page.getByText("Critical·High 없음").first()).toBeVisible();
   await expect(page.getByText(/검사: v1 ·/).first()).toBeVisible();
   await expect(page.getByText("Apache-2.0")).toBeVisible();
 

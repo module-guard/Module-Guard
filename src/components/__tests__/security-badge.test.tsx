@@ -6,7 +6,7 @@ import { RepositoryCard, type Card } from "../repository-card";
 
 describe("security badge completeness", () => {
   it.each([
-    ["COMPLETED", false, 0, 0, "주요 위험 없음"],
+    ["COMPLETED", false, 0, 0, "Critical·High 없음"],
     ["COMPLETED", true, 0, 0, "부분 분석"],
     ["COMPLETED", true, 2, 0, "위험 2종 · 부분 분석"],
     ["COMPLETED", true, 0, 3, "주의 3종 · 부분 분석"],
@@ -28,10 +28,10 @@ describe("security badge completeness", () => {
         />,
       );
       expect(html).toContain(label);
-      if (label !== "주요 위험 없음")
-        expect(html).not.toContain("주요 위험 없음");
-      if (criticalRules) expect(html).toContain("text-red-700");
-      if (highRules) expect(html).toContain("text-amber-800");
+      if (label !== "Critical·High 없음")
+        expect(html).not.toContain("Critical·High 없음");
+      if (criticalRules) expect(html).toContain("text-sev-critical-fg");
+      if (highRules) expect(html).toContain("text-sev-high-fg");
     },
   );
 
@@ -110,7 +110,7 @@ describe("shared home, explore and profile card", () => {
       />,
     );
     expect(html).toContain("미검사");
-    expect(html).not.toContain("주요 위험 없음");
+    expect(html).not.toContain("Critical·High 없음");
     expect(html).not.toContain("/scans/");
   });
 

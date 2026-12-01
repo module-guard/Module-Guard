@@ -53,7 +53,7 @@ test.beforeEach(async ({ page, context }) => {
 });
 
 for (const scenario of [
-  { status: "COMPLETED", partial: false, critical: 0, label: "주요 위험 없음" },
+  { status: "COMPLETED", partial: false, critical: 0, label: "Critical·High 없음" },
   { status: "COMPLETED", partial: true, critical: 0, label: "부분 분석" },
   {
     status: "COMPLETED",
@@ -169,9 +169,9 @@ for (const scenario of [
         await expect(page.getByText("미검사", { exact: true })).toBeVisible();
         await expect(page.locator('a[href*="/scans/"]')).toHaveCount(0);
       }
-      if (scenario.label !== "주요 위험 없음")
+      if (scenario.label !== "Critical·High 없음")
         await expect(
-          page.getByText("주요 위험 없음", { exact: true }),
+          page.getByText("Critical·High 없음", { exact: true }),
         ).toHaveCount(0);
     }
     await page.goto("/explore");

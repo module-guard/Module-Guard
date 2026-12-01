@@ -38,7 +38,7 @@ test("home: my modules with badges, what needs a look and recent activity", asyn
     card.getByRole("link", { name: "home-module", exact: true }),
   ).toHaveAttribute("href", "/@dev-user/home-module");
   await expect(card).toBeVisible();
-  await expect(card).toContainText("주요 위험 없음");
+  await expect(card).toContainText("Critical·High 없음");
   await expect(
     page
       .getByRole("region", { name: "최근 활동" })

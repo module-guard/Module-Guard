@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { components } from "@/api/generated/schema";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { CircleX, Loader, Shield, ShieldAlert, TriangleAlert } from "lucide-react";
 import { Time } from "./live-shared";
 import { Tooltip } from "./ui/tooltip";
 
@@ -17,6 +17,7 @@ export function SecurityBadge({
   scanStatus,
   partialResult = false,
   scanHref,
+  showScan = true,
 }: {
   criticalRules: number;
   highRules: number;
@@ -27,6 +28,8 @@ export function SecurityBadge({
   partialResult?: boolean;
   /** Only supplied for a scan returned by the access-controlled API. */
   scanHref?: string | null;
+  /** 카드처럼 검사 버전·시각을 다른 곳에 보여 줄 때 false. */
+  showScan?: boolean;
 }) {
   const level = criticalRules ? "danger" : highRules ? "caution" : "none";
   const completeness =
@@ -51,13 +54,28 @@ export function SecurityBadge({
       partialResult && completeness !== "부분 분석" ? "부분 분석" : null,
     ]
       .filter(Boolean)
-      .join(" · ") || "주요 위험 없음";
-  const style = {
-    danger: "border-red-200 bg-red-50 text-red-700",
-    caution: "border-amber-200 bg-amber-50 text-amber-800",
-    none: "border-slate-200 bg-slate-100 text-slate-600",
-  }[level];
-  const Icon = level === "none" && !completeness ? ShieldCheck : ShieldAlert;
+      .join(" · ") || "Critical·High 없음";
+  // 색만으로 구분하지 않도록 아이콘과 글자를 함께 쓴다.
+  const style = criticalRules
+    ? "bg-sev-critical-bg text-sev-critical-fg"
+    : highRules
+      ? "bg-sev-high-bg text-sev-high-fg"
+      : completeness === "분석 실패"
+        ? "bg-sev-critical-bg text-sev-critical-fg"
+        : completeness === "분석 중"
+          ? "bg-brand-soft text-brand-text"
+          : completeness === "부분 분석"
+            ? "bg-sev-medium-bg text-sev-medium-fg"
+            : "bg-sev-info-bg text-sev-info-fg";
+  const Icon = criticalRules
+    ? ShieldAlert
+    : highRules || completeness === "부분 분석"
+      ? TriangleAlert
+      : completeness === "분석 실패"
+        ? CircleX
+        : completeness === "분석 중"
+          ? Loader
+          : Shield;
   const detail = [
     level === "danger"
       ? `Critical 규칙 ${criticalRules}종이 탐지되었습니다.`
@@ -72,10 +90,10 @@ export function SecurityBadge({
   ]
     .filter(Boolean)
     .join(" ");
-  const badgeClass = `inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${style}`;
+  const badgeClass = `inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full px-2 text-12 font-semibold ${style}`;
   const content = (
     <>
-      <Icon size={14} />
+      <Icon size={16} aria-hidden />
       {label}
     </>
   );
@@ -96,8 +114,8 @@ export function SecurityBadge({
           </span>
         )}
       </Tooltip>
-      {scannedAt && (
-        <span className="whitespace-nowrap text-xs text-slate-500">
+      {showScan && scannedAt && (
+        <span className="whitespace-nowrap text-12 text-ink-3">
           검사: {version} · <Time value={scannedAt} />
         </span>
       )}

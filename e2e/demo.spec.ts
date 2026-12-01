@@ -82,7 +82,7 @@ test("demo scenario 1-7 in one flow", async ({ page }, info) => {
     await expect(card).toBeVisible();
     await expect(card).toContainText(VPC);
     await expect(card).toContainText("미러");
-    await expect(card).toContainText(/주요 위험 없음|주의 \d+종|위험 \d+종/);
+    await expect(card).toContainText(/Critical·High 없음|주의 \d+종|위험 \d+종/);
     await expect(card.getByTitle("별표")).toHaveText(/^\d+$/);
     await expect(card.getByTitle("가져간 수")).toHaveText(/^\d+$/);
     await card.click();
