@@ -7,20 +7,11 @@ import { useApi } from "@/api/hooks";
 import type { components } from "@/api/generated/schema";
 import { GraphCanvas } from "./graph/graph-canvas";
 import { State } from "./live-shared";
+import { FileChanges, LineageDetail, comparisonWords, nodeHref, relationWords } from "./lineage-detail";
+import { Segmented } from "./ui/segmented";
+import { buttonVariants } from "./ui/button";
 
 type Node = components["schemas"]["LineageNode"];
-const href = (n: Node) =>
-  `/${encodeURIComponent(n.ref.owner)}/${encodeURIComponent(n.ref.name)}?version=${encodeURIComponent(n.ref.version ?? "")}&tab=trust`;
-const relationWords: Record<string, string> = {
-  ORIGINAL: "원본",
-  VERSION: "새 버전",
-  FORK: "복사·파생",
-};
-const comparisonWords: Record<string, string> = {
-  IDENTICAL: "파일 동일",
-  CHANGED: "파일 변경",
-  NOT_COMPARABLE: "비교 불가",
-};
 export function TrustExplorer({
   owner,
   name,
@@ -60,16 +51,6 @@ export function TrustExplorer({
       ),
     `${owner}/${name}/${version}/${direction}/${offset}`,
   );
-  const diff = useApi(
-    (signal) =>
-      unwrap(
-        api.GET("/api/repositories/{owner}/{name}/lineage/diff", {
-          params: { path, query: { version } },
-          signal,
-        }),
-      ),
-    `${owner}/${name}/${version}`,
-  );
   const all = [
     ...new Map(
       [...(root.data ? [root.data] : []), ...(graph.data?.nodes ?? [])].map(
@@ -89,156 +70,126 @@ export function TrustExplorer({
   return (
     <div className="space-y-6">
       <section aria-label="신뢰 계보" className="space-y-3">
-        <h2 className="text-xl font-bold">출처·계보 탐색</h2>
-        <p>
+        <h2 className="text-20 font-semibold">출처·계보 탐색</h2>
+        <p className="text-14 text-ink-2">
           파일 동일성, 서명 유효성, 보안 위험은 별개의 근거입니다. 게시자는 코드
           작성자와 다를 수 있습니다.
         </p>
-        <div className="flex flex-wrap gap-3">
-          <label>
-            탐색 방향{" "}
-            <select
-              value={direction}
-              onChange={(e) => {
-                setDirection(e.target.value as typeof direction);
-                setOffset(0);
-              }}
-            >
-              <option value="ancestors">원본 방향</option>
-              <option value="descendants">파생 방향</option>
-            </select>
-          </label>
-          <label>
-            노드 검색{" "}
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-ctl-sm rounded-r6 border border-line-strong bg-surface px-2 text-13"
-            />
-          </label>
-          <label>
-            관계{" "}
-            <select
-              value={relation}
-              onChange={(e) => setRelation(e.target.value)}
-            >
-              <option value="">전체 관계</option>
-              {Object.entries(relationWords).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        {!root.data ? (
-          <State {...root} />
-        ) : !graph.data ? (
-          <State {...graph} />
-        ) : (
-          <>
-            <GraphCanvas
-              label="원본·파생 신뢰 그래프"
-              nodes={nodes.map((n) => ({
-                id: n.ref.id,
-                address: `${n.ref.owner}/${n.ref.name}@${n.ref.version}`,
-                type: n.relation,
-                metadata: { comparison: comparisonWords[n.comparison.status] },
-              }))}
-              edges={graph.data.edges
-                .filter((e) => ids.has(e.parent) && ids.has(e.child))
-                .map((e) => ({
-                  id: `${e.parent}:${e.child}`,
-                  source: e.parent,
-                  target: e.child,
-                  type: relationWords[e.relation],
-                }))}
-              onCenter={(address) =>
-                setSelected(
-                  nodes.find(
-                    (n) =>
-                      `${n.ref.owner}/${n.ref.name}@${n.ref.version}` ===
-                      address,
-                  )?.ref.id ?? "",
-                )
-              }
-              centerLabel="계보 근거 보기"
-            />
-            <ul aria-label="계보 목록 대체 보기" className="divide-y">
-              {nodes.map((n) => (
-                <li key={n.ref.id} className="flex flex-wrap gap-3 py-3">
-                  <button
-                    className="text-violet-700 underline min-h-11"
-                    onClick={() => setSelected(n.ref.id)}
-                  >
-                    {n.ref.owner}/{n.ref.name}@{n.ref.version}
-                  </button>
-                  <span>
-                    {relationWords[n.relation]} ·{" "}
-                    {comparisonWords[n.comparison.status]}
-                  </span>
-                  <Link href={href(n)}>모듈로 이동</Link>
-                </li>
-              ))}
-            </ul>
-            {!nodes.length && <p>표시할 노드가 없습니다.</p>}
-            <div className="flex gap-4">
-              <button
-                disabled={!offset}
-                onClick={() => setOffset(Math.max(0, offset - 20))}
-              >
-                이전 계보
-              </button>
-              <button
-                disabled={graph.data.next_offset == null}
-                onClick={() => setOffset(graph.data!.next_offset!)}
-              >
-                다음 계보
-              </button>
-              <span>
-                접근 가능한 노드 {graph.data.total}개
-                {graph.data.truncated ? " · 탐색 상한 도달" : ""}
-              </span>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="min-w-0 space-y-3 rounded-r10 border border-line bg-surface p-4">
+            <div>
+              <h3 className="text-16 font-semibold">
+                {chosen ? `${chosen.ref.name}@${chosen.ref.version} 선택됨` : `${version} 계보`}
+              </h3>
+              <p className="mt-1 text-13 text-ink-3">
+                계보 그래프 · 노드를 누르면 오른쪽에 상세가 보입니다
+                {graph.data ? ` (접근 가능한 노드 ${graph.data.total}개${graph.data.truncated ? " · 탐색 상한 도달" : ""})` : ""}
+              </p>
             </div>
-          </>
-        )}
-        {chosen && (
-          <aside
-            aria-label="계보 상세"
-            className="rounded border p-4 break-all"
-          >
-            <h3>
-              {chosen.ref.name}@{chosen.ref.version}
-            </h3>
-            <p>
-              게시자: {chosen.publisher.login ?? "기록 없음"} ·{" "}
-              {chosen.published_at}
-            </p>
-            <p>SHA-256: {chosen.manifest_sha256 ?? "기록 없음"}</p>
-            <p>
-              원본 commit: {chosen.source.commit_hash ?? "미확인"} · 경로:{" "}
-              {chosen.source.module_path}
-            </p>
-            <p>
-              파일 추가 {chosen.comparison.added} · 삭제{" "}
-              {chosen.comparison.removed} · 수정 {chosen.comparison.modified}
-            </p>
-            <Link href={href(chosen)}>이 버전의 검사·서명 근거 열기</Link>
-          </aside>
-        )}
-        {diff.data && (
-          <details>
-            <summary>선택 버전과 부모의 파일 변경 ({diff.data.total})</summary>
-            <ul>
-              {(diff.data.files ?? []).map((f) => (
-                <li key={f.path}>
-                  {f.change}: {f.path}
-                </li>
-              ))}
-            </ul>
-            {diff.data.next_offset != null && <p>첫 50개 파일만 표시합니다.</p>}
-          </details>
-        )}
+            <div className="flex flex-wrap items-center gap-2">
+              <Segmented
+                label="탐색 방향"
+                value={direction}
+                onChange={(v) => { setDirection(v); setOffset(0); }}
+                options={[{ value: "ancestors", label: "원본 방향" }, { value: "descendants", label: "파생 방향" }]}
+              />
+              <input
+                aria-label="노드 검색"
+                placeholder="노드 검색"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-ctl-md min-w-0 flex-[1_1_10rem] rounded-r6 border border-line-strong bg-surface px-3 text-14"
+              />
+              <select
+                aria-label="관계"
+                value={relation}
+                onChange={(e) => setRelation(e.target.value)}
+                className="h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14"
+              >
+                <option value="">전체 관계</option>
+                {Object.entries(relationWords).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {!root.data ? (
+              <State {...root} />
+            ) : !graph.data ? (
+              <State {...graph} />
+            ) : (
+              <>
+                <GraphCanvas
+                  label="원본·파생 신뢰 그래프"
+                  nodes={nodes.map((n) => ({
+                    id: n.ref.id,
+                    address: `${n.ref.owner}/${n.ref.name}@${n.ref.version}`,
+                    type: n.relation,
+                    metadata: { comparison: comparisonWords[n.comparison.status] },
+                  }))}
+                  edges={graph.data.edges
+                    .filter((e) => ids.has(e.parent) && ids.has(e.child))
+                    .map((e) => ({
+                      id: `${e.parent}:${e.child}`,
+                      source: e.parent,
+                      target: e.child,
+                      type: relationWords[e.relation],
+                    }))}
+                  onCenter={(address) =>
+                    setSelected(
+                      nodes.find(
+                        (n) =>
+                          `${n.ref.owner}/${n.ref.name}@${n.ref.version}` ===
+                          address,
+                      )?.ref.id ?? "",
+                    )
+                  }
+                  centerLabel="계보 근거 보기"
+                />
+                <ul aria-label="계보 목록 대체 보기" className="flex flex-wrap gap-2">
+                  {nodes.map((n) => (
+                    <li key={n.ref.id} className="flex flex-col gap-1">
+                      <button
+                        className={`inline-flex min-h-11 items-center rounded-r6 border px-3 font-mono text-13 ${selected === n.ref.id ? "border-brand bg-brand-soft text-brand-text" : "border-brand/40 bg-surface text-brand-text hover:bg-brand-soft"}`}
+                        onClick={() => setSelected(n.ref.id)}
+                      >
+                        @{n.ref.owner}/{n.ref.name} {n.ref.version}
+                      </button>
+                      <span className="text-12 text-ink-3">
+                        {relationWords[n.relation]} · {comparisonWords[n.comparison.status]}{" "}
+                        <Link className="text-brand-text hover:underline" href={nodeHref(n)}>모듈로 이동</Link>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {!nodes.length && <p className="text-13 text-ink-3">표시할 노드가 없습니다.</p>}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    className={buttonVariants({ variant: "secondary", size: "sm" })}
+                    disabled={!offset}
+                    onClick={() => setOffset(Math.max(0, offset - 20))}
+                  >
+                    이전 계보
+                  </button>
+                  <button
+                    className={buttonVariants({ variant: "secondary", size: "sm" })}
+                    disabled={graph.data.next_offset == null}
+                    onClick={() => setOffset(graph.data!.next_offset!)}
+                  >
+                    다음 계보
+                  </button>
+                  <span className="text-13 text-ink-3">
+                    접근 가능한 노드 {graph.data.total}개
+                    {graph.data.truncated ? " · 탐색 상한 도달" : ""}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+          <LineageDetail node={chosen} />
+        </div>
+        {(chosen ?? root.data) && <FileChanges key={(chosen ?? root.data)!.ref.id} node={(chosen ?? root.data)!} />}
       </section>
       <ReuseEvidence owner={owner} name={name} version={version} />
       <VersionCompare
