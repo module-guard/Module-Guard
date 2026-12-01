@@ -47,7 +47,18 @@ function Range({ scanId }: { scanId: string }) {
 export function ModuleSummary({ detail, version, base, openIntegrity }: { detail: Detail; version: Version; base: string; openIntegrity: () => void }) {
   const { user, loginAvailable } = useAuth();
   const scan = version.scan;
-  const info = version.integrity;
+  // 상세 응답의 integrity 는 기본 ZIP 해시가 비어 있을 수 있어, 무결성 조회 API 를 우선 쓴다.
+  const integrity = useApi(
+    (signal) =>
+      unwrap(
+        api.GET("/api/repositories/{owner}/{name}/integrity", {
+          signal,
+          params: { path: { owner: detail.owner, name: detail.name }, query: { version: version.version || undefined } },
+        }),
+      ),
+    `summary-integrity:${detail.owner}/${detail.name}:${version.version}`,
+  );
+  const info = integrity.data ?? version.integrity;
   const q = (g: Parameters<typeof tabQuery>[0], v?: Parameters<typeof tabQuery>[1]) => `${base}?${tabQuery(g, v, version.version !== detail.latest_version ? version.version : null)}`.replace(/\?$/, "");
   const trend = detail.versions.filter((v) => v.scan).slice(0, 5);
   const max = Math.max(1, ...trend.map((v) => v.scan!.summary.total));

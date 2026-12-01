@@ -519,7 +519,7 @@ const groupOf = (address: string) => {
   return address.split(".")[0] ? `${address.split(".")[0]}.*` : address;
 };
 /** 흐름 edge 를 (source 묶음 → target 묶음) 건수로 합친다. 불투명·해석 불가는 하나의 묶음으로 남긴다. */
-function flowLinks(page: Pick<FlowPage, "nodes" | "edges">): SankeyLink[] {
+export function flowLinks(page: Pick<FlowPage, "nodes" | "edges">): SankeyLink[] {
   const byAddr = new Map(page.nodes.map((n) => [n.address, n]));
   const m = new Map<string, SankeyLink>();
   for (const e of page.edges) {
