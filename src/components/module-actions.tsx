@@ -6,6 +6,7 @@ import { api, ApiError, unwrap } from "@/api/client";
 import type { components } from "@/api/generated/schema";
 import { loginUrl, useAuth } from "./auth";
 import { SecurityBadge } from "./security-badge";
+import { SeverityStackBar } from "./ui/charts";
 import { Button } from "./ui/button";
 import {
   Dialog,
@@ -122,7 +123,7 @@ export function ForkButton({ detail }: { detail: Detail }) {
         {/* 가져오기 전에 원본의 보안 상태와 라이선스를 확인하게 한다. */}
         <section
           aria-label="원본 보안 요약"
-          className="mt-4 rounded-lg border border-line bg-[#fafbfe] p-4"
+          className="mt-4 rounded-r10 border border-line bg-canvas p-4"
         >
           {version && scan ? (
             <>
@@ -136,7 +137,11 @@ export function ForkButton({ detail }: { detail: Detail }) {
                 version={version.version}
                 scannedAt={scan.finished_at || scan.created_at}
               />
-              <p className="mt-3 text-xs text-ink-2">
+              <SeverityStackBar
+                className="mt-3"
+                counts={{ critical: scan.summary.critical, high: scan.summary.high, medium: scan.summary.medium, low: scan.summary.low, info: scan.summary.info, unknown: scan.summary.unknown }}
+              />
+              <p className="mt-2 text-13 text-ink-2">
                 탐지 {scan.summary.total}건 · Critical {scan.summary.critical} ·
                 High {scan.summary.high} · Medium {scan.summary.medium}
                 {scan.scope_summary?.example?.total
@@ -145,9 +150,9 @@ export function ForkButton({ detail }: { detail: Detail }) {
               </p>
             </>
           ) : (
-            <p className="text-xs text-ink-2">검사 결과가 없습니다.</p>
+            <p className="text-13 text-ink-2">검사 결과가 없습니다.</p>
           )}
-          <p className="mt-1 text-xs text-ink-2">
+          <p className="mt-1 text-13 text-ink-2">
             라이선스: {version?.license || "표시 없음"}
           </p>
         </section>
@@ -189,17 +194,18 @@ export function ForkButton({ detail }: { detail: Detail }) {
           </div>
           <fieldset>
             <legend className="label">공개 여부</legend>
-            <div className="flex gap-5">
+            <div className="inline-flex gap-1 rounded-r6 bg-line p-1">
               {(
                 [
                   ["PRIVATE", "비공개"],
                   ["PUBLIC", "공개"],
                 ] as const
               ).map(([value, text]) => (
-                <label key={value} className="flex items-center gap-2">
+                <label key={value} className={`relative flex cursor-pointer items-center rounded-r6 px-4 py-2 text-13 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${visibility === value ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2"}`}>
                   <input
                     type="radio"
                     name="fork-visibility"
+                    className="absolute inset-0 cursor-pointer opacity-0"
                     checked={visibility === value}
                     onChange={() => setVisibility(value)}
                   />

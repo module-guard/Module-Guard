@@ -8,7 +8,7 @@ import type { components } from "@/api/generated/schema";
 import { GraphCanvas } from "./graph/graph-canvas";
 import { State } from "./live-shared";
 import { FileChanges, LineageDetail, comparisonWords, nodeHref, relationWords } from "./lineage-detail";
-import { Segmented } from "./ui/segmented";
+import { Term } from "./ui/term";
 import { buttonVariants } from "./ui/button";
 
 type Node = components["schemas"]["LineageNode"];
@@ -70,7 +70,7 @@ export function TrustExplorer({
   return (
     <div className="space-y-6">
       <section aria-label="신뢰 계보" className="space-y-3">
-        <h2 className="text-20 font-semibold">출처·계보 탐색</h2>
+        <h2 className="text-20 font-semibold">출처·<Term k="계보">계보</Term> 탐색</h2>
         <p className="text-14 text-ink-2">
           파일 동일성, 서명 유효성, 보안 위험은 별개의 근거입니다. 게시자는 코드
           작성자와 다를 수 있습니다.
@@ -87,12 +87,18 @@ export function TrustExplorer({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Segmented
-                label="탐색 방향"
+              <select
+                aria-label="탐색 방향"
                 value={direction}
-                onChange={(v) => { setDirection(v); setOffset(0); }}
-                options={[{ value: "ancestors", label: "원본 방향" }, { value: "descendants", label: "파생 방향" }]}
-              />
+                onChange={(e) => {
+                  setDirection(e.target.value as typeof direction);
+                  setOffset(0);
+                }}
+                className="h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14"
+              >
+                <option value="ancestors">원본 방향</option>
+                <option value="descendants">파생 방향</option>
+              </select>
               <input
                 aria-label="노드 검색"
                 placeholder="노드 검색"

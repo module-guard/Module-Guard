@@ -432,11 +432,11 @@ function Review({
                   ["PRIVATE", "비공개", "나만 볼 수 있습니다"],
                 ] as const
               ).map(([value, label, hint]) => (
-                <label key={value} className={`flex cursor-pointer items-center gap-2 rounded-r6 px-3 py-2 text-13 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${visibility === value ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2"}`}>
+                <label key={value} className={`relative flex cursor-pointer items-center gap-2 rounded-r6 px-3 py-2 text-13 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${visibility === value ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2"}`}>
                   <input
                     type="radio"
                     name="visibility"
-                    className="sr-only"
+                    className="absolute inset-0 cursor-pointer opacity-0"
                     checked={visibility === value}
                     onChange={() => setVisibility(value)}
                   />

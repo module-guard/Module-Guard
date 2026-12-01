@@ -10,6 +10,7 @@ import { ChevronDown, Lock, LockOpen } from "lucide-react";
 import { ChartLegend, Sankey, type SankeyLink } from "./scan-visuals";
 import { Donut } from "./ui/charts";
 import { Button } from "./ui/button";
+import { Term } from "./ui/term";
 import { StatTile } from "./ui/card";
 import { Panel, State, Badge, Pager, FindingView, type Finding } from "./live-shared";
 import { Heatmap, Notice } from "./scan-visuals";
@@ -555,7 +556,7 @@ function FlowSankey({ data, all, onLoadAll, onNode }: { data: FlowPage & { compl
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-16 font-semibold">데이터는 변수에서 리소스를 거쳐 출력과 인스턴스로 흐릅니다</h2>
-          <p className="mt-1 text-13 text-ink-3">source → 경유 엔티티 → sink 분류 · 띠 굵기 = 흐름 수 · 노드를 누르면 흐름 목록 필터</p>
+          <p className="mt-1 text-13 text-ink-3"><Term k="데이터 흐름">데이터 흐름</Term>: source → 경유 엔티티 → sink 분류 · 띠 굵기 = 흐름 수 · 노드를 누르면 흐름 목록 필터</p>
         </div>
         <Segmented value={table ? "table" : "chart"} onChange={(v) => setTable(v === "table")} label="Sankey 보기 방식" options={[{ value: "chart", label: "차트" }, { value: "table", label: "표로 보기" }]} />
       </div>

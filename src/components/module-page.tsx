@@ -256,11 +256,11 @@ function Versions({ base, detail }: { base: string; detail: Detail }) {
         </div>
         <Link href={`${base}?${tabQuery("versions", "trust")}`} className={buttonVariants()}>두 버전 비교</Link>
       </div>
-      <ul aria-label="심각도 범례" className="flex flex-wrap gap-4 text-13 text-ink-2">
+      <div role="group" aria-label="심각도 범례" className="flex flex-wrap gap-4 text-13 text-ink-2">
         {["Critical", "High", "Medium", "Low", "Info", "미분류"].map((l, i) => (
-          <li key={l} className="flex items-center gap-1.5"><i className={`h-3 w-3 rounded-sm ${i === 5 ? "hatch" : ""}`} style={i === 5 ? undefined : { background: ["#DC2626", "#EA580C", "#D97706", "#2563EB", "#64748B"][i] }} />{l}</li>
+          <span key={l} className="flex items-center gap-1.5"><i className={`h-3 w-3 rounded-sm ${i === 5 ? "hatch" : ""}`} style={i === 5 ? undefined : { background: ["#DC2626", "#EA580C", "#D97706", "#2563EB", "#64748B"][i] }} />{l}</span>
         ))}
-      </ul>
+      </div>
     <ul className="divide-y divide-line overflow-hidden rounded-r10 border border-line bg-surface">
       {detail.versions.map((v, i) => (
         <li key={`${v.version}:${i}`} className="flex flex-wrap items-center gap-3 px-4 py-3">

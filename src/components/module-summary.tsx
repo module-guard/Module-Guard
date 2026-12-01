@@ -8,6 +8,7 @@ import { useAuth } from "./auth";
 import { tabQuery } from "@/lib/module-tabs";
 import { Markdown } from "./markdown";
 import { Card } from "./ui/card";
+import { Term } from "./ui/term";
 import { Donut, SeverityDonut, SeverityStackBar, type Counts } from "./ui/charts";
 import { HashChip } from "./ui/hash-chip";
 import { buttonVariants } from "./ui/button";
@@ -92,7 +93,7 @@ export function ModuleSummary({ detail, version, base, openIntegrity }: { detail
             {scan && <p className="mt-3 text-13 text-ink-3">탐지 0건이어도 미분석 구간의 안전을 뜻하지 않습니다.</p>}
             {scan && <Link className={`${link} mt-2`} href={`${base}/scans/${scan.id}`}>누락 범위 보기 <ArrowRight size={14} aria-hidden /></Link>}
           </Card>
-          <Card title="무결성 체인" desc="해시 일치는 파일 동일성만 확인합니다.">
+          <Card title={<><Term k="무결성">무결성</Term> 체인</>} desc="해시 일치는 파일 동일성만 확인합니다.">
             <ul className="space-y-2">
               {chain.map(([label, value]) => (
                 <li key={label} className="flex items-center justify-between gap-2 text-13">

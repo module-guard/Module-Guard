@@ -172,9 +172,9 @@ function NeighborhoodControls({
         <legend className="sr-only">연결선 타입</legend>
         <span aria-hidden className="text-13 text-ink-3">연결 타입</span>
         {types.map((t) => (
-          <label key={t} className={`inline-flex h-ctl-sm cursor-pointer items-center rounded-full border px-3 font-mono text-12 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${selected.includes(t) ? "border-brand bg-brand-soft font-semibold text-brand-text" : "border-line-strong bg-surface text-ink-2"}`}>
+          <label key={t} className={`relative inline-flex h-ctl-sm cursor-pointer items-center rounded-full border px-3 font-mono text-12 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${selected.includes(t) ? "border-brand bg-brand-soft font-semibold text-brand-text" : "border-line-strong bg-surface text-ink-2"}`}>
             <input
-              className="sr-only"
+              className="absolute inset-0 cursor-pointer opacity-0"
               type="checkbox"
               checked={selected.includes(t)}
               onChange={(e) =>

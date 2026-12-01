@@ -24,6 +24,7 @@ import {
 } from "./live-shared";
 import { StatTile } from "./ui/card";
 import { Notice } from "./scan-visuals";
+import { Term } from "./ui/term";
 import { Accordion } from "./ui/accordion";
 import { Pipeline, pipelineSentence, SummaryOverview } from "./scan-summary";
 import { FindingsTab, DependenciesTab, FlowsTab, SupplyOverview } from "./analysis-tabs";
@@ -244,7 +245,7 @@ export function ScanResult({ id }: { id: string }) {
       ) : (
         <>
           <Notice title="정적 추론입니다 — 실제 실행·통신을 관측한 결과가 아닙니다">
-            개별 탐지가 있어도 실제 데이터 흐름이나 의존 근거가 없으면 상관 위험으로 만들지 않습니다. 민감값 내용은 표시하지 않습니다.
+            <Term k="상관 위험">상관 위험</Term>이란? 개별 탐지가 있어도 실제 데이터 흐름이나 의존 근거가 없으면 상관 위험으로 만들지 않습니다. 민감값 내용은 표시하지 않습니다.
           </Notice>
           {s.analysis?.correlation && (
             <div className="my-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
