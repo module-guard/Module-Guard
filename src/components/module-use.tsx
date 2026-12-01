@@ -1,11 +1,12 @@
 "use client";
 import { saveVerifiedDownload } from "@/lib/integrity";
 import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, Download, Search } from "lucide-react";
+import { Check, Code2, Copy, Download, Search } from "lucide-react";
 import { Segmented } from "./ui/segmented";
 import { api, ApiError, unwrap } from "@/api/client";
 import type { components } from "@/api/generated/schema";
 import { Alert } from "./ui/alert";
+import { Drawer } from "./ui/drawer";
 import { Button } from "./ui/button";
 type Detail = components["schemas"]["RepositoryDetail"];
 type Version = components["schemas"]["VersionDetail"];
@@ -205,6 +206,7 @@ export function ModuleUse({
   const [preview, setPreview] = useState<Preview>();
   const [problem, setProblem] = useState<Problem>();
   const [busy, setBusy] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const [downloadState, setDownloadState] = useState("");
   const [zipHash, setZipHash] = useState("");
   const path = { owner: detail.owner, name: detail.name };
@@ -356,79 +358,10 @@ export function ModuleUse({
     }
   }
 
-  return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <form
-        aria-label="변수 입력"
-        className="space-y-4"
-        onSubmit={(e) => e.preventDefault()}
-      >
-        <p className="text-14 text-ink-2">변수를 채우면 바로 쓸 main.tf와 zip이 만들어집니다.</p>
-        {variables.length === 0 && (
-          <p className="text-ink-3">
-            {version.variables
-              ? "이 모듈은 입력 변수가 없습니다."
-              : "변수 정보를 읽지 못해 폼을 만들 수 없습니다. 코드는 그대로 쓸 수 있습니다."}
-          </p>
-        )}
-        {variables.length > 6 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="relative min-w-0 flex-[1_1_14rem]">
-              <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-3 text-ink-3" />
-              <input
-                aria-label="변수 검색"
-                className="h-ctl-md w-full rounded-r6 border border-line-strong bg-surface pl-9 pr-3 text-14 placeholder:text-ink-3 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
-                placeholder={`변수 ${variables.length}개 검색`}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-            </label>
-            <Segmented
-              label="변수 필터"
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: "all", label: `전체 ${variables.length}` },
-                { value: "required", label: `필수 ${required.length}` },
-                { value: "filled", label: `입력한 것만 ${filledCount}` },
-              ]}
-            />
-          </div>
-        )}
-        {fillable.length > 0 && (
-          <div>
-            <div className="flex justify-between text-13 text-ink-2">
-              <span>필수 입력 진행률</span>
-              <span className="tabular-nums">{filledRequired} / {fillable.length}</span>
-            </div>
-            <div role="progressbar" aria-label="필수 입력 진행률" aria-valuemin={0} aria-valuemax={fillable.length} aria-valuenow={filledRequired} className="mt-1 h-2 overflow-hidden rounded-full bg-line">
-              <div className="h-full rounded-full bg-brand" style={{ width: `${(filledRequired / fillable.length) * 100}%` }} />
-            </div>
-          </div>
-        )}
-        {shown.length === 0 && variables.length > 0 && (
-          <p className="text-13 text-ink-3">조건에 맞는 변수가 없습니다.</p>
-        )}
-        {shownRequired.map(field)}
-        {groups.map(([label, items]) => (
-          <details
-            key={label}
-            className="rounded-r10 border border-line bg-surface"
-            open={(shownRequired.length === 0 && groups.length === 1) || !!q}
-          >
-            <summary className="cursor-pointer px-4 py-3 text-14 font-semibold">
-              {label}{" "}
-              <span className="font-normal text-ink-3">
-                {label === "고급 설정" ? `(기본값이 있는 변수 ${items.length}개)` : `${items.length}개`}
-              </span>
-            </summary>
-            <div className="space-y-5 border-t border-line p-4">{items.map(field)}</div>
-          </details>
-        ))}
-      </form>
-      <section
+  const panel = (sticky: boolean) => (
+    <section
         aria-label="사용 코드"
-        className="space-y-4 lg:sticky lg:top-20 lg:self-start"
+        className={sticky ? "space-y-4 max-lg:hidden lg:sticky lg:top-20 lg:self-start" : "space-y-4"}
       >
         {problem && !problem.variable && (
           <p role="alert" className="rounded-r10 bg-sev-critical-bg px-4 py-3 text-sev-critical-fg">
@@ -525,6 +458,91 @@ export function ModuleUse({
           !problem && <p className="text-ink-3">코드를 만드는 중…</p>
         )}
       </section>
+  );
+
+  return (
+    <div className="grid gap-6 pb-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:pb-0">
+      <form
+        aria-label="변수 입력"
+        className="space-y-4"
+        onSubmit={(e) => e.preventDefault()}
+      >
+        <p className="text-14 text-ink-2">변수를 채우면 바로 쓸 main.tf와 zip이 만들어집니다.</p>
+        {variables.length === 0 && (
+          <p className="text-ink-3">
+            {version.variables
+              ? "이 모듈은 입력 변수가 없습니다."
+              : "변수 정보를 읽지 못해 폼을 만들 수 없습니다. 코드는 그대로 쓸 수 있습니다."}
+          </p>
+        )}
+        {variables.length > 6 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative min-w-0 flex-[1_1_14rem]">
+              <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-3 text-ink-3" />
+              <input
+                aria-label="변수 검색"
+                className="h-ctl-md w-full rounded-r6 border border-line-strong bg-surface pl-9 pr-3 text-14 placeholder:text-ink-3 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+                placeholder={`변수 ${variables.length}개 검색`}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </label>
+            <Segmented
+              label="변수 필터"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "all", label: `전체 ${variables.length}` },
+                { value: "required", label: `필수 ${required.length}` },
+                { value: "filled", label: `입력한 것만 ${filledCount}` },
+              ]}
+            />
+          </div>
+        )}
+        {fillable.length > 0 && (
+          <div>
+            <div className="flex justify-between text-13 text-ink-2">
+              <span>필수 입력 진행률</span>
+              <span className="tabular-nums">{filledRequired} / {fillable.length}</span>
+            </div>
+            <div role="progressbar" aria-label="필수 입력 진행률" aria-valuemin={0} aria-valuemax={fillable.length} aria-valuenow={filledRequired} className="mt-1 h-2 overflow-hidden rounded-full bg-line">
+              <div className="h-full rounded-full bg-brand" style={{ width: `${(filledRequired / fillable.length) * 100}%` }} />
+            </div>
+          </div>
+        )}
+        {shown.length === 0 && variables.length > 0 && (
+          <p className="text-13 text-ink-3">조건에 맞는 변수가 없습니다.</p>
+        )}
+        {shownRequired.map(field)}
+        {groups.map(([label, items]) => (
+          <details
+            key={label}
+            className="rounded-r10 border border-line bg-surface"
+            open={(shownRequired.length === 0 && groups.length === 1) || !!q}
+          >
+            <summary className="cursor-pointer px-4 py-3 text-14 font-semibold">
+              {label}{" "}
+              <span className="font-normal text-ink-3">
+                {label === "고급 설정" ? `(기본값이 있는 변수 ${items.length}개)` : `${items.length}개`}
+              </span>
+            </summary>
+            <div className="space-y-5 border-t border-line p-4">{items.map(field)}</div>
+          </details>
+        ))}
+      </form>
+      {panel(true)}
+      {/* 모바일: 하단 고정 바. 코드 미리보기는 시트로 열고 zip 은 바로 내려받는다. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex gap-3 border-t border-line bg-surface p-3 lg:hidden">
+        <Button type="button" variant="secondary" className="flex-1" onClick={() => setSheet(true)}>
+          <Code2 aria-hidden /> 코드 미리보기
+        </Button>
+        <Button type="button" disabled={busy || !preview} onClick={download}>
+          <Download aria-hidden /> zip
+        </Button>
+      </div>
+      <Drawer open={sheet} onOpenChange={setSheet} title="코드 미리보기" desc="입력한 값으로 만들어진 main.tf 와 variables.tf">
+        {sheet && panel(false)}
+      </Drawer>
     </div>
   );
 }
