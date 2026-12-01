@@ -12,6 +12,8 @@ import { useApi } from "@/api/hooks";
 import { loginUrl, useAuth } from "./auth";
 import { Badge, Time, shortUrl } from "./live-shared";
 import { Button } from "./ui/button";
+import { StatTile } from "./ui/card";
+import { Files, FileX, OctagonAlert, TriangleAlert, Upload } from "lucide-react";
 export type Report = components["schemas"]["UploadReport"];
 export type SourceKind = "github" | "zip" | "registry";
 const MAX_ZIP_MB = 10;
@@ -19,10 +21,12 @@ const NAME = /^[a-z0-9][a-z0-9_-]{0,99}$/;
 
 export function Rejection({ error }: { error: ApiError }) {
   return (
-    <div role="alert" className="mt-4 rounded bg-sev-critical-bg px-4 py-3 text-sev-critical-fg">
-      <p className="font-semibold">{error.message}</p>
+    <div role="alert" className="mt-4 flex items-start gap-3 rounded-r10 bg-sev-critical-bg px-4 py-3 text-sev-critical-fg">
+      <OctagonAlert size={20} aria-hidden className="mt-0.5 shrink-0" />
+      <div className="min-w-0">
+      <p className="text-14 font-semibold">{error.message}</p>
       {error.details.length > 0 && (
-        <ul className="mt-2 space-y-1 text-xs">
+        <ul className="mt-2 space-y-1 text-13">
           {error.details.map((d, i) => (
             <li key={i} className="break-all">
               <code>
@@ -40,6 +44,7 @@ export function Rejection({ error }: { error: ApiError }) {
           ))}
         </ul>
       )}
+      </div>
     </div>
   );
 }
@@ -255,12 +260,18 @@ export function ReportCheck({
   acknowledged: boolean;
   onAcknowledge: (value: boolean) => void;
 }) {
+  const first = report.excluded[0];
   return (
-    <section aria-label="확인 결과" className="panel p-5">
-      <p>
+    <section aria-label="확인 결과" className="rounded-r10 border border-line bg-surface p-4">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatTile icon={<Files size={16} aria-hidden />} label="올릴 파일" value={`${report.file_count}개`} sub={`${(report.size_bytes / 1024).toFixed(1)}KB`} />
+        <StatTile icon={<FileX size={16} aria-hidden />} label="제외된 파일" value={`${report.excluded_count}개`} sub={first ? `${first.path} · ${first.reason}` : "제외된 파일 없음"} />
+        <StatTile icon={<TriangleAlert size={16} aria-hidden />} label="확인 필요" value={`${report.warnings.length}건`} sub="비밀값처럼 보이는 값" />
+      </div>
+      <p className="mt-4 text-14">
         <strong className="tabular-nums">{report.file_count}</strong>개 파일을
         올립니다{" "}
-        <span className="text-xs text-ink-3">
+        <span className="text-13 text-ink-3">
           ({(report.size_bytes / 1024).toFixed(1)}KB
           {report.origin_url && ` · ${shortUrl(report.origin_url)}`}
           {report.commit_hash && ` · ${report.commit_hash.slice(0, 7)}`})
@@ -281,13 +292,13 @@ export function ReportCheck({
         </details>
       )}
       {report.warnings.length > 0 && (
-        <div className="mt-4 rounded bg-sev-medium-bg px-4 py-3 text-sev-medium-fg">
-          <p className="font-semibold">확인 필요 {report.warnings.length}건</p>
-          <p className="mt-1 text-xs">
+        <div className="mt-4 rounded-r10 bg-sev-medium-bg px-4 py-3 text-sev-medium-fg">
+          <p className="text-14 font-semibold">확인 필요 {report.warnings.length}건</p>
+          <p className="mt-1 text-13">
             무작위 문자열처럼 보이는 값입니다. 해시나 예제 값이면 괜찮지만, 실제
             키나 토큰이라면 올리지 마세요.
           </p>
-          <ul className="mt-2 space-y-1 text-xs">
+          <ul className="mt-2 space-y-1 text-13">
             {report.warnings.map((w) => (
               <li key={`${w.file}:${w.line}`} className="break-all">
                 <code>
@@ -302,7 +313,7 @@ export function ReportCheck({
               </li>
             ))}
           </ul>
-          <label className="mt-3 flex items-center gap-2">
+          <label className="mt-3 flex items-center gap-2 text-14 font-semibold">
             <input
               type="checkbox"
               checked={acknowledged}
@@ -395,7 +406,7 @@ function Review({
             />
             <p
               id="module-name-help"
-              className={`mt-1 text-xs ${validName ? "text-ink-3" : "text-sev-critical-fg"}`}
+              className={`mt-1 text-13 ${validName ? "text-ink-3" : "text-sev-critical-fg"}`}
             >
               영문 소문자·숫자·-·_ 만 쓸 수 있고, 영문자나 숫자로 시작합니다.
             </p>
@@ -414,24 +425,23 @@ function Review({
           </div>
           <fieldset>
             <legend className="label">공개 여부</legend>
-            <div className="flex gap-5">
+            <div className="inline-flex flex-wrap gap-1 rounded-r6 bg-line p-1">
               {(
                 [
                   ["PUBLIC", "공개", "누구나 보고 가져갈 수 있습니다"],
                   ["PRIVATE", "비공개", "나만 볼 수 있습니다"],
                 ] as const
               ).map(([value, label, hint]) => (
-                <label key={value} className="flex items-start gap-2">
+                <label key={value} className={`flex cursor-pointer items-center gap-2 rounded-r6 px-3 py-2 text-13 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${visibility === value ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2"}`}>
                   <input
                     type="radio"
                     name="visibility"
-                    className="mt-1"
+                    className="sr-only"
                     checked={visibility === value}
                     onChange={() => setVisibility(value)}
                   />
                   <span>
-                    {label}
-                    <span className="block text-xs text-ink-3">{hint}</span>
+                    {label} · <span className="font-normal text-ink-3">{hint}</span>
                   </span>
                 </label>
               ))}
@@ -440,14 +450,14 @@ function Review({
         </div>
       )}
       {error && <Rejection error={error} />}
-      <div className="mt-6 flex gap-3">
+      <div className="mt-6 flex flex-wrap gap-3">
         <Button
           type="submit"
           disabled={
             busy || (!repository && !validName) || (needsAck && !acknowledged)
           }
         >
-          {busy ? "올리는 중…" : repository ? "새 버전으로 올리기" : "올리기"}
+          <Upload aria-hidden />{busy ? "올리는 중…" : repository ? "새 버전으로 올리기" : "올리기"}
         </Button>
         <Button type="button" variant="outline" onClick={onBack}>
           다른 소스 선택
@@ -466,20 +476,20 @@ function MyModules({ owner }: { owner: string }) {
   if (!r.data?.length) return null;
   return (
     <section className="mt-12">
-      <h2 className="mb-2">내가 올린 모듈</h2>
+      <h2 className="mb-3 text-20 font-semibold">내가 올린 모듈 <span className="text-14 font-normal text-ink-3">{r.data.length}개</span></h2>
       {error && (
         <p role="alert" className="mb-2 text-sev-critical-fg">
           {error}
         </p>
       )}
-      <ul className="divide-y divide-line border-y border-line">
+      <ul className="divide-y divide-line overflow-hidden rounded-r10 border border-line bg-surface px-4">
         {r.data.map((m) =>
           m.state === "FAILED" ? (
             // 실패한 올리기는 주인에게만 보인다: 다시 올리거나 지울 수 있다.
             <li key={m.name} className="flex flex-wrap items-center gap-3 py-3">
               <span className="min-w-0 flex-1">
                 <span className="font-medium">{m.name}</span>
-                <span className="mt-0.5 block text-xs text-ink-3">
+                <span className="mt-0.5 block text-13 text-ink-3">
                   {m.failure
                     ? explainScanError(m.failure)
                     : "검사에 실패해 등록되지 않았습니다."}
@@ -519,17 +529,17 @@ function MyModules({ owner }: { owner: string }) {
             <li key={m.name}>
               <Link
                 href={`/@${owner}/${m.name}`}
-                className="flex items-center gap-3 py-3 hover:bg-white"
+                className="flex flex-wrap items-center gap-3 py-3 hover:bg-canvas"
               >
                 <span className="min-w-0 flex-1 truncate font-medium">
                   {m.name}
                   {m.version && (
-                    <span className="ml-2 text-xs font-normal text-ink-3">
+                    <span className="ml-2 text-13 font-normal text-ink-3">
                       {m.version}
                     </span>
                   )}
                 </span>
-                <span className="text-xs text-ink-3">
+                <span className="text-13 text-ink-3">
                   {m.visibility === "PRIVATE" ? "비공개" : "공개"}
                 </span>
                 {m.latest_scan && (
@@ -538,7 +548,7 @@ function MyModules({ owner }: { owner: string }) {
                     <IntegrityBadge info={m.latest_scan.integrity} />
                   </>
                 )}
-                <span className="text-xs text-ink-3">
+                <span className="text-13 text-ink-3">
                   <Time value={m.created_at} />
                 </span>
               </Link>
