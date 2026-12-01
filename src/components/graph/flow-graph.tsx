@@ -212,9 +212,26 @@ export function AttackGraph({
   }));
   return (
     <>
+      <ol aria-label="공격 경로 단계" className="my-3 flex flex-col gap-2 lg:flex-row lg:items-stretch">
+        {nodes.map((n, i) => {
+          const last = i === nodes.length - 1;
+          return (
+            <li key={n.id} className="flex flex-1 items-center gap-2">
+              <div className={`min-w-0 flex-1 rounded-r10 border bg-surface p-3 ${last ? "border-sev-critical" : i ? "border-sev-high" : "border-line"}`}>
+                <span className="flex items-center gap-2 text-13">
+                  <span className={`flex h-5 w-5 items-center justify-center rounded-full text-12 font-semibold text-white ${last ? "bg-sev-critical" : i ? "bg-sev-high" : "bg-brand"}`}>{i + 1}</span>
+                  <span className="text-ink-3">{last ? "결과" : n.type}</span>
+                </span>
+                <p className="mt-1 break-all font-mono text-13 font-semibold text-ink">{n.address}</p>
+              </div>
+              {!last && <span aria-hidden className="hidden text-ink-3 lg:block">→</span>}
+            </li>
+          );
+        })}
+      </ol>
       <div className="my-3 flex gap-2">
         {["confidence", "path_quality"].map((k) => (
-          <span key={k} className="rounded bg-violet-100 px-2 py-1 text-xs">
+          <span key={k} className="rounded-full bg-brand-soft px-2 py-1 text-12 font-semibold text-brand-text">
             {k}: {String(metadata?.[k] ?? "UNKNOWN")}
           </span>
         ))}

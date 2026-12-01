@@ -42,17 +42,9 @@ export function IntegrityChip({ info, fileCount, onClick }: { info?: Info; fileC
   );
 }
 
-export function IntegritySummary({ info }: { info?: Info }) {
+export function IntegritySummary({ info, compact = false }: { info?: Info; compact?: boolean }) {
   const [copied, setCopied] = useState("");
-  return (
-    <section aria-label="모듈 무결성" className="my-4 space-y-3 rounded-r10 border border-line bg-surface p-4">
-      <h2>원본 무결성 · {labels[info?.integrity_status || "UNVERIFIED"]}</h2>
-      {info?.zip_sha256 && (
-        <p className="text-14">
-          기본 ZIP 무결성 ·{" "}
-          {labels[info.artifact_integrity_status || "UNVERIFIED"]}
-        </p>
-      )}
+  const hashes = (
       <dl className="space-y-2 text-sm">
         {[
           ["원본 Commit SHA", info?.source_commit_sha],
@@ -92,6 +84,24 @@ export function IntegritySummary({ info }: { info?: Info }) {
           </dd>
         </div>
       </dl>
+  );
+  return (
+    <section aria-label="모듈 무결성" className="my-4 space-y-3 rounded-r10 border border-line bg-surface p-4">
+      <h2>원본 무결성 · {labels[info?.integrity_status || "UNVERIFIED"]}</h2>
+      {info?.zip_sha256 && (
+        <p className="text-14">
+          기본 ZIP 무결성 ·{" "}
+          {labels[info.artifact_integrity_status || "UNVERIFIED"]}
+        </p>
+      )}
+      {compact ? (
+        <details>
+          <summary className="cursor-pointer text-13 font-semibold text-brand-text">해시·검증 시각 펼치기</summary>
+          <div className="mt-3">{hashes}</div>
+        </details>
+      ) : (
+        hashes
+      )}
       {copied && (
         <p role="status" className="text-xs">
           {copied === "복사 실패" ? copied : `${copied} 복사 완료`}

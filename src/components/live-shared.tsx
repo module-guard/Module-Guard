@@ -176,12 +176,15 @@ export function FileRef({
 export function FindingView({
   finding: f,
   onOpen,
+  flat = false,
 }: {
   finding: Finding;
   onOpen?: () => void;
+  /** 규칙 묶음 안에서는 테두리 없이 줄만 긋는다. */
+  flat?: boolean;
 }) {
   return (
-    <article className="my-3 rounded-lg border border-line bg-white p-5">
+    <article className={flat ? "border-b border-line p-3 last:border-0" : "my-3 rounded-r10 border border-line bg-surface p-4"}>
       <div className="flex flex-wrap items-center gap-2">
         <Badge value={f.severity} />
         {f.scope === "EXAMPLE" && (

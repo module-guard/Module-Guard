@@ -21,16 +21,16 @@ import { prepareGraph } from "./normalize";
 import { useGraphLayout } from "./use-graph-layout";
 import type { VisualNode, VisualEdge } from "./types";
 export const nodeColors: Record<string, string> = {
-  ROOT_MODULE: "#7c3aed",
-  MODULE: "#4f46e5",
-  RESOURCE: "#b91c1c",
-  DATA: "#0e7490",
-  VARIABLE: "#15803d",
-  LOCAL: "#a16207",
-  OUTPUT: "#be185d",
-  PROVIDER: "#0f766e",
-  REQUIRED_PROVIDER: "#0f766e",
-  UNRESOLVED: "#475569",
+  ROOT_MODULE: "#5B49E8",
+  MODULE: "#1D4ED8",
+  RESOURCE: "#5443DB",
+  DATA: "#C2410C",
+  VARIABLE: "#B45309",
+  LOCAL: "#92400E",
+  OUTPUT: "#047857",
+  PROVIDER: "#475569",
+  REQUIRED_PROVIDER: "#475569",
+  UNRESOLVED: "#64748B",
   SOURCE_TRUST: "#b45309",
   FLOW: "#2563eb",
   SINK: "#b91c1c",
@@ -59,7 +59,7 @@ export function CategoryBadges({
       {badges.map((b, i) => (
         <span
           key={i}
-          className={`rounded px-1 text-xs ${b.sink ? "bg-red-100 font-bold text-sev-critical-fg" : "bg-blue-100 text-blue-800"}`}
+          className={`rounded px-1 text-xs ${b.sink ? "bg-sev-critical-bg font-bold text-sev-critical-fg" : "bg-sev-low-bg text-sev-low-fg"}`}
         >
           {String(b.value)}
         </span>
@@ -284,11 +284,11 @@ export function GraphCanvas({
     <section
       className={
         expanded
-          ? "fixed inset-3 z-50 overflow-auto rounded-xl border bg-white p-5 shadow-xl"
+          ? "fixed inset-3 z-50 overflow-auto rounded-r10 border border-line bg-surface p-5 shadow-xl"
           : "relative min-w-0"
       }
     >
-      <div className="my-3 flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 p-3 text-sm">
+      <div className="my-3 flex flex-wrap items-center gap-3 rounded-r10 bg-canvas p-3 text-14">
         <strong>
           노드 {shownNodes.length}개 · 연결선 {shownEdges.length}개
         </strong>
@@ -340,7 +340,7 @@ export function GraphCanvas({
           </select>
         </label>
         <button
-          className="rounded border bg-white px-3 py-1"
+          className="h-ctl-sm rounded-r6 border border-line-strong bg-surface px-3 text-13 font-semibold text-navy hover:bg-canvas"
           onClick={() =>
             instance?.fitView({
               includeHiddenNodes: true,
@@ -353,7 +353,7 @@ export function GraphCanvas({
           읽기 배율
         </button>
         <button
-          className="rounded border bg-white px-3 py-1"
+          className="h-ctl-sm rounded-r6 border border-line-strong bg-surface px-3 text-13 font-semibold text-navy hover:bg-canvas"
           onClick={() =>
             instance?.fitView({
               includeHiddenNodes: true,
@@ -366,7 +366,7 @@ export function GraphCanvas({
           전체 맞춤
         </button>
         <button
-          className="ml-auto rounded border bg-white px-3 py-1"
+          className="ml-auto h-ctl-sm rounded-r6 border border-line-strong bg-surface px-3 text-13 font-semibold text-navy hover:bg-canvas"
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? "크게 보기 닫기" : "크게 보기"}
@@ -412,7 +412,7 @@ export function GraphCanvas({
           <div
             role="group"
             aria-label={label}
-            className="h-[560px] min-w-0 rounded-xl border border-line bg-slate-50/50"
+            className="h-[560px] min-w-0 rounded-r10 border border-line bg-surface"
           >
             <ReactFlow
               key={JSON.stringify([
@@ -463,7 +463,7 @@ export function GraphCanvas({
           {(detail || edgeDetail) && (
             <aside
               aria-label="그래프 상세"
-              className="absolute right-3 top-3 z-10 max-h-[490px] w-72 max-w-[85%] overflow-auto rounded-xl border bg-white p-4 text-sm shadow-lg"
+              className="absolute right-3 top-3 z-10 max-h-[490px] w-72 max-w-[85%] overflow-auto rounded-r10 border border-line bg-surface p-4 text-14 shadow-lg"
             >
               <button
                 className="mb-3 float-right text-violet-700"

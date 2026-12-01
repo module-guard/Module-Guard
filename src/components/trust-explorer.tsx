@@ -113,7 +113,7 @@ export function TrustExplorer({
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="border p-2"
+              className="h-ctl-sm rounded-r6 border border-line-strong bg-surface px-2 text-13"
             />
           </label>
           <label>
@@ -463,8 +463,8 @@ export function VerificationTimeline({
       : ""
     : " (서명 정책 확인 불가)";
   return (
-    <section className="space-y-3" aria-label="검증 타임라인">
-      <h2 className="text-xl font-bold">검증 타임라인</h2>
+    <section className="my-4 space-y-3 rounded-r10 border border-line bg-surface p-4 text-14" aria-label="검증 타임라인">
+      <h2 className="text-16 font-semibold">검증 타임라인</h2>
       {!r.data ? (
         <State {...r} />
       ) : (
@@ -480,7 +480,7 @@ export function VerificationTimeline({
           <label>
             이벤트 검색{" "}
             <input
-              className="border p-2"
+              className="h-ctl-sm rounded-r6 border border-line-strong bg-surface px-2 text-13"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
@@ -489,7 +489,7 @@ export function VerificationTimeline({
             {(r.data.events ?? [])
               .filter((e) => `${e.stage} ${e.status}`.includes(filter))
               .map((e) => (
-                <li key={e.id} className="border-l-2 p-3 break-all">
+                <li key={e.id} className="ml-1 border-l-2 border-brand p-3 pl-4 text-13 break-all">
                   <strong>
                     {e.stage} · {e.status}
                   </strong>

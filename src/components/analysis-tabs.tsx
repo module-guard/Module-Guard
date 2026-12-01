@@ -6,9 +6,99 @@ import { useState, useRef, useEffect } from "react";
 import { api, unwrap } from "@/api/client";
 import type { components } from "@/api/generated/schema";
 import { useApi } from "@/api/hooks";
-import { Panel, State, Badge, Pager, FindingView } from "./live-shared";
+import { ChevronDown, Lock, LockOpen } from "lucide-react";
+import { ChartLegend, Sankey, type SankeyLink } from "./scan-visuals";
+import { Donut } from "./ui/charts";
+import { Button } from "./ui/button";
+import { StatTile } from "./ui/card";
+import { Panel, State, Badge, Pager, FindingView, type Finding } from "./live-shared";
+import { Heatmap, Notice } from "./scan-visuals";
+import { Segmented } from "./ui/segmented";
+import { EmptyState } from "./ui/states";
 type Severity = components["schemas"]["Severity"];
 const path = (id: string) => ({ scan_id: id });
+const heatCap = 500;
+/** 히트맵은 모든 페이지를 모아 규칙 × 파일로 센다. API는 페이지당 50건이라 반복 호출하며, 상한이 있다. */
+function FindingHeat({ id, scanner, scope, severity, ruleId, resourceType, onPick }: { id: string; scanner: "checkov" | "source_trust"; scope: "MODULE" | "EXAMPLE"; severity?: Severity; ruleId: string; resourceType: string; onPick: (rule: string) => void }) {
+  const [table, setTable] = useState(false);
+  const r = useApi(
+    async (signal) => {
+      const all: Finding[] = [];
+      for (let offset = 0; offset < heatCap; offset += 50) {
+        const page = await unwrap(
+          api.GET("/api/scans/{scan_id}/findings", {
+            signal,
+            params: { path: path(id), query: { scanner, severity, scope, rule_id: ruleId || undefined, resource_type: resourceType || undefined, limit: 50, offset } },
+          }),
+        );
+        all.push(...page);
+        if (page.length < 50) return { all, complete: true };
+      }
+      return { all, complete: false };
+    },
+    `heat:${id}:${scanner}:${scope}:${severity}:${ruleId}:${resourceType}`,
+  );
+  if (!r.data) return r.error ? <State {...r} /> : <p className="my-4 text-13 text-ink-3">히트맵을 만드는 중…</p>;
+  const { all, complete } = r.data;
+  if (!all.length) return null;
+  const file = (f: Finding) => (f.file_path || "(파일 없음)").split("/").pop()!;
+  const count = (key: (f: Finding) => string) => { const m = new Map<string, number>(); for (const f of all) m.set(key(f), (m.get(key(f)) ?? 0) + 1); return [...m].sort((x, y) => y[1] - x[1]); };
+  const rules = count((f) => f.rule_id).slice(0, 8).map(([k]) => k);
+  const files = count(file).slice(0, 6).map(([k]) => k);
+  const cell = (rule: string, fl: string) => all.filter((f) => f.rule_id === rule && file(f) === fl).length;
+  const top = count((f) => f.rule_id)[0];
+  const topFiles = new Set(all.filter((f) => f.rule_id === top[0]).map(file)).size;
+  return (
+    <section aria-label="규칙 × 파일 히트맵" className="my-4 rounded-r10 border border-line bg-surface p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-16 font-semibold">{top[0]}가 파일 {topFiles}곳에 {top[1]}건 몰려 있습니다</h2>
+          <p className="mt-1 text-13 text-ink-3">규칙 × 파일 히트맵 · 칸을 누르면 해당 규칙의 탐지 목록으로 이동합니다</p>
+        </div>
+        <Segmented value={table ? "table" : "chart"} onChange={(v) => setTable(v === "table")} label="히트맵 보기 방식" options={[{ value: "chart", label: "차트" }, { value: "table", label: "표로 보기" }]} />
+      </div>
+      <div className="mt-4">
+        {table ? (
+          <table className="w-full text-13">
+            <thead><tr><th className="py-2 text-left text-ink-3">규칙</th><th className="text-left text-ink-3">파일</th><th className="text-right text-ink-3">건수</th></tr></thead>
+            <tbody>
+              {rules.flatMap((rule) => files.map((fl) => [rule, fl, cell(rule, fl)] as const)).filter(([, , n]) => n > 0).map(([rule, fl, n]) => (
+                <tr key={rule + fl} className="border-t border-line"><td className="py-2 font-mono text-12">{rule}</td><td>{fl}</td><td className="text-right tabular-nums">{n}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <Heatmap rows={rules} cols={files} cell={cell} onCell={(rule) => onPick(rule)} />
+        )}
+      </div>
+      <div className="mt-4">
+        <Notice tone={complete ? "info" : "warning"} title={`집계 범위: 불러온 탐지 ${all.length}건${complete ? " (전체)" : ` · 처음 ${heatCap}건만 반영됨`}`}>
+          API가 페이지(50건)로 응답해 모든 페이지를 불러온 뒤 규칙 × 파일로 집계합니다. 위 {rules.length}개 규칙·{files.length}개 파일만 그립니다.
+        </Notice>
+      </div>
+    </section>
+  );
+}
+
+function RuleGroup({ rule, items, open }: { rule: string; items: Finding[]; open: boolean }) {
+  const first = items[0];
+  const resources = new Set(items.map((f) => f.resource || f.file_path)).size;
+  return (
+    <details open={open} className="group my-3 rounded-r10 border border-line bg-surface">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <ChevronDown size={16} aria-hidden className="shrink-0 -rotate-90 text-ink-3 transition group-open:rotate-0" />
+        <Badge value={first.severity} />
+        <code className="text-13 text-ink-2">{rule}</code>
+        <span className="min-w-0 flex-1 text-14 font-semibold">{first.title}</span>
+        <span className="text-13 text-ink-3">리소스 {resources}개 · 탐지 {items.length}건</span>
+      </summary>
+      <div className="border-t border-line px-2">
+        {items.map((f) => <FindingView key={f.id} finding={f} flat />)}
+      </div>
+    </details>
+  );
+}
+
 export function FindingsTab({
   id,
   scanner,
@@ -56,99 +146,92 @@ export function FindingsTab({
           ),
     `${id}:${scanner}:${severity}:${scope}:${offset}:${ruleId}:${resourceType}`,
   );
+  const groups = scanner === "correlation" || !r.data ? [] : [...r.data.reduce((m, f) => m.set(f.rule_id, [...(m.get(f.rule_id) ?? []), f]), new Map<string, Finding[]>())];
+  const field = "h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14 placeholder:text-ink-3 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30";
   return (
     <>
-      {examples > 0 && scanner !== "correlation" && (
-        <div className="mt-4 flex gap-2" role="group" aria-label="탐지 위치">
-          {(
-            [
-              ["MODULE", "모듈 본체"],
-              ["EXAMPLE", `예제에서 ${examples}건`],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              aria-pressed={scope === value}
-              className={`rounded-full border px-3 py-1 text-xs ${scope === value ? "border-brand bg-[#eeebff] font-semibold text-brand-text" : "border-line bg-white text-ink-3"}`}
-              onClick={() => {
-                setScope(value);
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {examples > 0 && scanner !== "correlation" && (
+          <div className="inline-flex gap-1 rounded-r6 bg-line p-1" role="group" aria-label="탐지 위치">
+            {(
+              [
+                ["MODULE", "모듈 본체"],
+                ["EXAMPLE", `예제에서 ${examples}건`],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                aria-pressed={scope === value}
+                className={`h-ctl-sm whitespace-nowrap rounded-r6 px-3 text-13 ${scope === value ? "bg-surface font-semibold text-brand-text shadow-sm" : "text-ink-2"}`}
+                onClick={() => {
+                  setScope(value);
+                  setOffset(0);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {scanner !== "correlation" && (
+          <>
+            <input
+              className={`${field} min-w-0 flex-[1_1_12rem]`}
+              aria-label="Rule ID 필터"
+              placeholder="Rule ID"
+              value={ruleId}
+              onChange={(e) => {
+                setRuleId(e.target.value);
                 setOffset(0);
               }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      {scanner !== "correlation" && (
-        <div className="mt-4 flex gap-3">
-          <input
-            className="input"
-            aria-label="Rule ID 필터"
-            placeholder="Rule ID"
-            value={ruleId}
-            onChange={(e) => {
-              setRuleId(e.target.value);
-              setOffset(0);
-            }}
-          />
-          <input
-            className="input"
-            aria-label="Resource type 필터"
-            placeholder="Resource type"
-            value={resourceType}
-            onChange={(e) => {
-              setResourceType(e.target.value);
-              setOffset(0);
-            }}
-          />
-        </div>
-      )}
-      <select
-        className="input my-4"
-        aria-label="Severity"
-        value={severity || ""}
-        onChange={(e) => {
-          setSeverity((e.target.value as Severity) || undefined);
-          setOffset(0);
-        }}
-      >
-        {["", "CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO", "UNKNOWN"].map(
-          (x) => (
-            <option key={x} value={x}>
-              {x || "전체 위험도"}
-            </option>
-          ),
+            />
+            <input
+              className={`${field} min-w-0 flex-[1_1_12rem]`}
+              aria-label="Resource type 필터"
+              placeholder="Resource type"
+              value={resourceType}
+              onChange={(e) => {
+                setResourceType(e.target.value);
+                setOffset(0);
+              }}
+            />
+          </>
         )}
-      </select>
+        <select
+          className={`${field} min-w-0`}
+          aria-label="Severity"
+          value={severity || ""}
+          onChange={(e) => {
+            setSeverity((e.target.value as Severity) || undefined);
+            setOffset(0);
+          }}
+        >
+          {["", "CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO", "UNKNOWN"].map(
+            (x) => (
+              <option key={x} value={x}>
+                {x || "전체 위험도"}
+              </option>
+            ),
+          )}
+        </select>
+      </div>
+      {scanner !== "correlation" && (
+        <FindingHeat id={id} scanner={scanner} scope={scope} severity={severity} ruleId={ruleId} resourceType={resourceType} onPick={(rule) => { setRuleId(rule); setOffset(0); }} />
+      )}
       {!r.data ? (
         <State {...r} />
       ) : (
         <>
-          {r.data.map((f) => (
-            <FindingView
-              key={f.id}
-              finding={f}
-              onOpen={
-                scanner === "correlation" ? () => setSelected(f.id) : undefined
-              }
-            />
-          ))}
+          {scanner === "correlation"
+            ? r.data.map((f) => (
+                <FindingView key={f.id} finding={f} onOpen={() => setSelected(f.id)} />
+              ))
+            : groups.map(([rule, items], i) => <RuleGroup key={rule} rule={rule} items={items} open={i === 0 || groups.length === 1} />)}
           {!r.data.length && (
-            <Panel>
-              <h2>
-                {scanner === "correlation"
-                  ? "연결된 고위험 경로가 발견되지 않았습니다."
-                  : "탐지된 항목이 없습니다."}
-              </h2>
-              {scanner === "correlation" && (
-                <p className="mt-3 text-ink-3">
-                  개별 Checkov 또는 Source Trust 탐지가 존재하더라도 실제 데이터
-                  흐름이나 dependency 근거가 없으면 상관 위험으로 생성하지
-                  않습니다.
-                </p>
-              )}
-            </Panel>
+            <EmptyState
+              title={scanner === "correlation" ? "연결된 고위험 경로가 발견되지 않았습니다." : "탐지된 항목이 없습니다."}
+              desc={scanner === "correlation" ? "개별 Checkov 또는 Source Trust 탐지가 존재하더라도 실제 데이터 흐름이나 dependency 근거가 없으면 상관 위험으로 생성하지 않습니다." : undefined}
+            />
           )}
           <Pager offset={offset} count={r.data.length} setOffset={setOffset} />
         </>
@@ -186,7 +269,7 @@ function CorrelationDetail({
     <section
       role="region"
       aria-label="상관 분석 근거"
-      className="my-6 rounded-xl border-2 border-violet-200 bg-violet-50 p-5"
+      className="my-6 rounded-r10 border border-brand bg-brand-soft p-4"
     >
       <button className="float-right text-brand-text" onClick={close}>
         닫기
@@ -398,6 +481,113 @@ export function TraceForm({ id }: { id: string }) {
     </Panel>
   );
 }
+type FlowPage = components["schemas"]["FlowResponse"];
+const groupOf = (address: string) => {
+  const m = address.match(/^(var|data|local|output|module)\./);
+  if (m) return m[1] === "module" ? "module.*" : `${m[1]}.*`;
+  return address.split(".")[0] ? `${address.split(".")[0]}.*` : address;
+};
+/** 흐름 edge 를 (source 묶음 → target 묶음) 건수로 합친다. 불투명·해석 불가는 하나의 묶음으로 남긴다. */
+function flowLinks(page: Pick<FlowPage, "nodes" | "edges">): SankeyLink[] {
+  const byAddr = new Map(page.nodes.map((n) => [n.address, n]));
+  const m = new Map<string, SankeyLink>();
+  for (const e of page.edges) {
+    const t = byAddr.get(e.target);
+    const src = byAddr.get(e.source);
+    const meta = (e.metadata ?? {}) as Record<string, unknown>;
+    const opaque = meta.opaque === true || meta.external === true || meta.resolved === false || t?.opaque || t?.external || t?.resolved === false;
+    const from = groupOf(e.source);
+    const to = opaque ? "외부 불투명·해석 불가" : groupOf(e.target);
+    const kind: SankeyLink["kind"] = opaque ? "opaque" : src?.source_category ? "source" : "normal";
+    const k = `${from}>${to}>${kind}`;
+    const prev = m.get(k);
+    m.set(k, prev ? { ...prev, value: prev.value + 1 } : { from, to, value: 1, kind });
+  }
+  return [...m.values()];
+}
+function FlowSankey({ data, all, onLoadAll, onNode }: { data: FlowPage & { complete?: boolean }; all: boolean; onLoadAll: () => void; onNode: (g: string, side: "from" | "to") => void }) {
+  const [table, setTable] = useState(false);
+  const links = flowLinks(data);
+  if (!links.length) return null;
+  const total = data.summary.total_flows ?? 0;
+  const loaded = data.edges.length;
+  const partialRange = loaded < total;
+  return (
+    <section aria-label="데이터 흐름 Sankey" className="my-4 rounded-r10 border border-line bg-surface p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-16 font-semibold">데이터는 변수에서 리소스를 거쳐 출력과 인스턴스로 흐릅니다</h2>
+          <p className="mt-1 text-13 text-ink-3">source → sink 흐름도 · 띠 굵기 = 흐름 수 · 띠를 누르면 흐름 목록 필터</p>
+        </div>
+        <Segmented value={table ? "table" : "chart"} onChange={(v) => setTable(v === "table")} label="Sankey 보기 방식" options={[{ value: "chart", label: "차트" }, { value: "table", label: "표로 보기" }]} />
+      </div>
+      <div className="mt-3"><ChartLegend items={[{ label: "일반 흐름", color: "#DDD8FF" }, { label: "데이터 소스 유입", color: "#F7DDC4" }, { label: "외부 불투명·해석 불가", color: "", hatch: true }]} /></div>
+      <div className="mt-4 overflow-x-auto">
+        {table ? (
+          <table className="w-full text-13">
+            <thead><tr><th className="py-2 text-left text-ink-3">출발</th><th className="text-left text-ink-3">도착</th><th className="text-right text-ink-3">흐름 수</th></tr></thead>
+            <tbody>{links.sort((a, b) => b.value - a.value).map((l, i) => <tr key={i} className="border-t border-line"><td className="py-2 font-mono text-12">{l.from}</td><td className="font-mono text-12">{l.to}</td><td className="text-right tabular-nums">{l.value}</td></tr>)}</tbody>
+          </table>
+        ) : (
+          <div className="min-w-[640px]"><Sankey links={links} onNode={onNode} /></div>
+        )}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <Notice tone={partialRange ? "warning" : "info"} title={partialRange ? `집계 범위: 흐름 ${total}개 중 ${loaded}개만 반영됨` : `집계 범위: 흐름 ${total}개 전체`}>
+            흐름 edge 를 출발·도착 묶음으로 합칩니다. 불투명(opaque)·해석 불가(resolved=false)는 빗금 구간으로 남깁니다.
+          </Notice>
+        </div>
+        {partialRange && !all && <Button variant="secondary" onClick={onLoadAll}>전체 연결 불러오기</Button>}
+      </div>
+    </section>
+  );
+}
+function SupplyOverview({ id }: { id: string }) {
+  const r = useApi((s) => unwrap(api.GET("/api/scans/{scan_id}/dependencies", { signal: s, params: { path: path(id) } })), `supply:${id}`);
+  if (!r.data) return r.error ? <State {...r} /> : null;
+  const { modules, providers } = r.data;
+  const mPin = modules.filter((m) => m.immutable).length;
+  const pPin = providers.filter((p) => p.version_pinned).length;
+  const card = (title: string, sub: string, total: number, pinned: number, unit: string) => (
+    <section className="rounded-r10 border border-line bg-surface p-4">
+      <h2 className="text-16 font-semibold">{title}</h2>
+      <p className="mb-3 mt-1 text-13 text-ink-3">{sub}</p>
+      <ChartLegend items={[{ label: `고정 ${pinned}`, color: "#059669" }, { label: `미고정 ${total - pinned}`, color: "#EA580C" }]} />
+      <div className="mt-4"><Donut data={[{ key: "p", value: pinned, color: "#059669" }, { key: "u", value: total - pinned, color: "#EA580C" }]} value={total} label={unit} /></div>
+    </section>
+  );
+  const rows = [
+    ...modules.map((m) => ({ kind: "모듈", name: m.address, source: m.source || "-", ver: m.source_type === "LOCAL" ? "로컬" : m.version || m.ref || "-", pinned: m.immutable })),
+    ...providers.map((p) => ({ kind: "provider", name: p.name || p.address, source: p.source || "-", ver: p.version || "-", pinned: p.version_pinned })),
+  ];
+  return (
+    <div className="my-4 space-y-4">
+      <div className="grid gap-4 lg:grid-cols-2">
+        {card(modules.length ? `외부 모듈 ${modules.length}개 중 ${modules.length - mPin}개가 버전에 고정되지 않았습니다` : "외부 모듈 선언이 없습니다", "외부 모듈 버전 고정 여부", modules.length, mPin, "모듈")}
+        {card(providers.length ? `Provider ${providers.length}개 중 ${providers.length - pPin}개만 고정되지 않았습니다` : "Provider 선언이 없습니다", "Provider 버전 고정 여부", providers.length, pPin, "provider")}
+      </div>
+      <section aria-label="버전 고정 현황" className="overflow-x-auto rounded-r10 border border-line bg-surface">
+        <table className="w-full text-13">
+          <thead><tr>{["종류", "이름", "소스", "버전·ref", "고정 여부"].map((h) => <th key={h} className="whitespace-nowrap bg-canvas px-4 py-3 text-left font-semibold text-ink-3">{h}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((x) => (
+              <tr key={x.kind + x.name} className="border-t border-line">
+                <td className="px-4 py-3 text-ink-2">{x.kind}</td>
+                <td className="px-4 py-3 font-mono text-12">{x.name}</td>
+                <td className="px-4 py-3 font-mono text-12 text-ink-2">{x.source}</td>
+                <td className="px-4 py-3 font-mono text-12">{x.ver}</td>
+                <td className="px-4 py-3"><span className={`inline-flex h-6 items-center gap-1 rounded-full px-2 text-12 font-semibold ${x.pinned ? "bg-ok-bg text-ok-fg" : "bg-sev-high-bg text-sev-high-fg"}`}>{x.pinned ? <Lock size={12} aria-hidden /> : <LockOpen size={12} aria-hidden />}{x.pinned ? "고정" : "미고정"}</span></td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={5} className="px-4 py-6 text-center text-ink-3">선언이 없습니다.</td></tr>}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
+export { SupplyOverview };
 export function FlowsTab({
   id,
   partial = false,
@@ -442,35 +632,42 @@ export function FlowsTab({
       {partial && (
         <p
           role="status"
-          className="my-4 rounded-lg border border-amber-200 bg-sev-medium-bg p-3 text-sev-medium-fg"
+          className="my-4 rounded-r10 bg-sev-medium-bg p-3 text-14 text-sev-medium-fg"
         >
           부분 분석 결과입니다. 그래프는 분석 엔진이 반환한 흐름만 표시하며,
           분석되지 않은 동적 흐름은 포함하지 않습니다. 요약의 진단에서 분석
           제한을 확인하세요.
         </p>
       )}
+      {r.data && (
+        <div className="my-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatTile label="전체 흐름" value={r.data.summary.total_flows ?? 0} sub="분석된 데이터 흐름 전체" />
+          <StatTile label="모듈 간 흐름" value={r.data.summary.cross_module_flows ?? 0} sub="모듈 경계를 넘는 흐름" />
+          <StatTile label="해석 불가" value={r.data.summary.unresolved_flows ?? 0} sub="대상을 확인하지 못한 흐름" />
+          <StatTile label="외부 불투명" value={r.data.summary.opaque_external_flows ?? 0} sub="외부 모듈 안에서 불투명한 흐름" />
+        </div>
+      )}
       <div
-        className="my-4 flex gap-2"
+        className="my-4 inline-flex gap-1 rounded-r6 bg-line p-1"
         role="group"
         aria-label="데이터 흐름 보기"
       >
-        <button
-          className="rounded-lg border px-4 py-2"
-          aria-pressed={view === "browse"}
-          onClick={() => setView("browse")}
-        >
-          흐름 탐색
-        </button>
-        <button
-          className="rounded-lg border px-4 py-2"
-          aria-pressed={view === "trace"}
-          onClick={() => setView("trace")}
-        >
-          경로 추적
-        </button>
+        {([["browse", "흐름 탐색"], ["trace", "경로 추적"]] as const).map(([k, label]) => (
+          <button
+            key={k}
+            className={`h-ctl-sm whitespace-nowrap rounded-r6 px-3 text-13 ${view === k ? "bg-surface font-semibold text-brand-text shadow-sm" : "text-ink-2"}`}
+            aria-pressed={view === k}
+            onClick={() => setView(k)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
       {view === "browse" ? (
         <>
+          {r.data && !list && (
+            <FlowSankey data={r.data} all={all} onLoadAll={() => setAll(true)} onNode={(g) => { setSource(g.endsWith(".*") ? g.slice(0, -2) : ""); setOffset(0); }} />
+          )}
           <Panel title="Data Flow">
             {!list && (
               <div

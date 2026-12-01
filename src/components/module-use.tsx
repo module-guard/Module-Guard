@@ -1,7 +1,8 @@
 "use client";
 import { saveVerifiedDownload } from "@/lib/integrity";
 import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, Download } from "lucide-react";
+import { Check, Copy, Download, Search } from "lucide-react";
+import { Segmented } from "./ui/segmented";
 import { api, ApiError, unwrap } from "@/api/client";
 import type { components } from "@/api/generated/schema";
 import { Button } from "./ui/button";
@@ -74,7 +75,7 @@ function Field({
         // 민감한 값은 폼으로 받지 않는다. 코드에는 var.<이름>만 들어간다.
         <div
           id={id}
-          className="rounded-lg border border-line bg-[#fafbfe] px-3 py-2.5 text-xs text-ink-2"
+          className="rounded-r10 border border-line bg-canvas px-3 py-2.5 text-13 text-ink-2"
         >
           <p>
             민감한 값이라 여기에 입력하지 않습니다. 실행할 때 환경 변수로
@@ -153,12 +154,12 @@ function Field({
 function CodeBlock({ name, code }: { name: string; code: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <figure className="overflow-hidden rounded-lg border border-line bg-white">
-      <figcaption className="flex items-center justify-between border-b border-line px-4 py-2">
-        <span className="font-mono text-xs text-ink-2">{name}</span>
+    <figure className="overflow-hidden rounded-r10 bg-code-bg">
+      <figcaption className="flex items-center justify-between border-b border-white/10 px-4 py-2">
+        <span className="font-mono text-12 text-code-text/70">{name}</span>
         <button
           type="button"
-          className="flex items-center gap-1 text-xs font-semibold text-ink-2 hover:text-brand-text"
+          className="flex items-center gap-1 text-12 font-semibold text-code-text/80 hover:text-white"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(code);
@@ -169,13 +170,13 @@ function CodeBlock({ name, code }: { name: string; code: string }) {
             }
           }}
         >
-          {copied ? <Check size={13} /> : <Copy size={13} />}
+          {copied ? <Check size={14} /> : <Copy size={14} />}
           {copied ? "복사됨" : `${name} 복사`}
         </button>
       </figcaption>
       <pre
         aria-label={name}
-        className="overflow-x-auto p-4 font-mono text-12 leading-relaxed text-ink"
+        className="overflow-x-auto p-4 font-mono text-12 leading-relaxed text-code-text"
       >
         {code}
       </pre>
@@ -197,6 +198,8 @@ export function ModuleUse({
   const required = variables.filter((v) => v.required);
   const optional = variables.filter((v) => !v.required);
   const [values, setValues] = useState<Values>({});
+  const [q, setQ] = useState("");
+  const [mode, setMode] = useState<"all" | "required" | "filled">("all");
   const [passed, setPassed] = useState<string[]>([]);
   const [preview, setPreview] = useState<Preview>();
   const [problem, setProblem] = useState<Problem>();
@@ -255,6 +258,30 @@ export function ModuleUse({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [body, detail.owner, detail.name]);
+
+  const isFilled = (v: Variable) => values[v.name] !== undefined && (typeof values[v.name] === "boolean" || String(values[v.name]).trim() !== "");
+  const fillable = required.filter((v) => !v.sensitive);
+  const filledRequired = fillable.filter(isFilled).length;
+  const filledCount = variables.filter(isFilled).length;
+  const matches = (v: Variable) =>
+    (mode === "all" || (mode === "required" ? v.required : isFilled(v))) &&
+    (!q || `${v.name} ${v.description ?? ""}`.toLowerCase().includes(q.toLowerCase()));
+  const shownRequired = required.filter(matches);
+  const shownOptional = optional.filter(matches);
+  const shown = [...shownRequired, ...shownOptional];
+  // 이름 접두어(예: vpc_, subnet_)를 3개 이상 공유하면 한 묶음으로 만든다. 나머지는 "고급 설정".
+  const groups = (() => {
+    const prefix = (v: Variable) => v.name.split("_")[0];
+    const count = new Map<string, number>();
+    for (const v of shownOptional) count.set(prefix(v), (count.get(prefix(v)) ?? 0) + 1);
+    const named = new Map<string, Variable[]>();
+    const rest: Variable[] = [];
+    for (const v of shownOptional) {
+      if ((count.get(prefix(v)) ?? 0) >= 3 && v.name.includes("_")) named.set(`${prefix(v)}_*`, [...(named.get(`${prefix(v)}_*`) ?? []), v]);
+      else rest.push(v);
+    }
+    return [...named, ...(rest.length ? [["고급 설정", rest] as [string, Variable[]]] : [])];
+  })();
 
   const field = (variable: Variable) => (
     <Field
@@ -332,9 +359,10 @@ export function ModuleUse({
     <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <form
         aria-label="변수 입력"
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => e.preventDefault()}
       >
+        <p className="text-14 text-ink-2">변수를 채우면 바로 쓸 main.tf와 zip이 만들어집니다.</p>
         {variables.length === 0 && (
           <p className="text-ink-3">
             {version.variables
@@ -342,30 +370,67 @@ export function ModuleUse({
               : "변수 정보를 읽지 못해 폼을 만들 수 없습니다. 코드는 그대로 쓸 수 있습니다."}
           </p>
         )}
-        {required.map(field)}
-        {optional.length > 0 && (
+        {variables.length > 6 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative min-w-0 flex-[1_1_14rem]">
+              <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-3 text-ink-3" />
+              <input
+                aria-label="변수 검색"
+                className="h-ctl-md w-full rounded-r6 border border-line-strong bg-surface pl-9 pr-3 text-14 placeholder:text-ink-3 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+                placeholder={`변수 ${variables.length}개 검색`}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </label>
+            <Segmented
+              label="변수 필터"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "all", label: `전체 ${variables.length}` },
+                { value: "required", label: `필수 ${required.length}` },
+                { value: "filled", label: `입력한 것만 ${filledCount}` },
+              ]}
+            />
+          </div>
+        )}
+        {fillable.length > 0 && (
+          <div>
+            <div className="flex justify-between text-13 text-ink-2">
+              <span>필수 입력 진행률</span>
+              <span className="tabular-nums">{filledRequired} / {fillable.length}</span>
+            </div>
+            <div role="progressbar" aria-label="필수 입력 진행률" aria-valuemin={0} aria-valuemax={fillable.length} aria-valuenow={filledRequired} className="mt-1 h-2 overflow-hidden rounded-full bg-line">
+              <div className="h-full rounded-full bg-brand" style={{ width: `${(filledRequired / fillable.length) * 100}%` }} />
+            </div>
+          </div>
+        )}
+        {shown.length === 0 && variables.length > 0 && (
+          <p className="text-13 text-ink-3">조건에 맞는 변수가 없습니다.</p>
+        )}
+        {shownRequired.map(field)}
+        {groups.map(([label, items]) => (
           <details
-            className="rounded-lg border border-line bg-white"
-            open={required.length === 0}
+            key={label}
+            className="rounded-r10 border border-line bg-surface"
+            open={(shownRequired.length === 0 && groups.length === 1) || !!q}
           >
-            <summary className="cursor-pointer px-4 py-3 font-semibold">
-              고급 설정{" "}
+            <summary className="cursor-pointer px-4 py-3 text-14 font-semibold">
+              {label}{" "}
               <span className="font-normal text-ink-3">
-                (기본값이 있는 변수 {optional.length}개)
+                {label === "고급 설정" ? `(기본값이 있는 변수 ${items.length}개)` : `${items.length}개`}
               </span>
             </summary>
-            <div className="space-y-5 border-t border-line p-4">
-              {optional.map(field)}
-            </div>
+            <div className="space-y-5 border-t border-line p-4">{items.map(field)}</div>
           </details>
-        )}
+        ))}
       </form>
       <section
         aria-label="사용 코드"
         className="space-y-4 lg:sticky lg:top-20 lg:self-start"
       >
         {problem && !problem.variable && (
-          <p role="alert" className="rounded bg-sev-critical-bg px-4 py-3 text-sev-critical-fg">
+          <p role="alert" className="rounded-r10 bg-sev-critical-bg px-4 py-3 text-sev-critical-fg">
             {problem.text}
           </p>
         )}
@@ -374,7 +439,7 @@ export function ModuleUse({
             {preview.missing_required.length > 0 && (
               <p
                 role="status"
-                className="rounded bg-sev-medium-bg px-4 py-3 text-sev-medium-fg"
+                className="rounded-r10 bg-sev-medium-bg px-4 py-3 text-sev-medium-fg"
               >
                 필수 값 {preview.missing_required.length}개가 비어 있습니다:{" "}
                 <span className="font-mono text-[12px]">
@@ -438,7 +503,7 @@ export function ModuleUse({
               됩니다. 생성된 파일은 무결성 검증용 ZIP에 보관됩니다.
             </p>
             {preview.git_source && (
-              <div className="rounded-lg border border-line bg-[#fafbfe] px-4 py-3 text-xs text-ink-2">
+              <div className="rounded-r10 border border-line bg-canvas px-4 py-3 text-13 text-ink-2">
                 <p>
                   내려받지 않고 GitHub에서 바로 쓰려면 <code>source</code>를
                   이렇게 바꿉니다(검사한 커밋에 고정).

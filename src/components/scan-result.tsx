@@ -23,7 +23,10 @@ import {
   type Scan,
 } from "./live-shared";
 import { StatTile } from "./ui/card";
-import { FindingsTab, DependenciesTab, FlowsTab } from "./analysis-tabs";
+import { Notice } from "./scan-visuals";
+import { Accordion } from "./ui/accordion";
+import { stageNames, stageStatus, SummaryOverview } from "./scan-summary";
+import { FindingsTab, DependenciesTab, FlowsTab, SupplyOverview } from "./analysis-tabs";
 import {
   AnalysisCoverage,
   analysisIncomplete,
@@ -113,7 +116,7 @@ export function ScanResult({ id }: { id: string }) {
       </div>
       {r.error && <State error={r.error} retry={r.retry} />}
       <Progress scan={s} />
-      <IntegritySummary info={s.integrity} />
+      <IntegritySummary info={s.integrity} compact />
       {s.error_message && (
         <Panel>
           <p role="alert" className="text-sev-critical-fg">
@@ -173,6 +176,7 @@ export function ScanResult({ id }: { id: string }) {
       )}
       {tab === 0 ? (
         <>
+          <SummaryOverview scan={s} onOpenTab={setTab} />
           <AnalysisCoverage
             key={s.id}
             scan={s}
@@ -221,12 +225,15 @@ export function ScanResult({ id }: { id: string }) {
           examples={s.scope_summary?.example_by_scanner?.checkov ?? 0}
         />
       ) : tab === 2 ? (
-        <FindingsTab
-          key="source_trust"
-          id={id}
-          scanner="source_trust"
-          examples={s.scope_summary?.example_by_scanner?.source_trust ?? 0}
-        />
+        <>
+          <SupplyOverview id={id} />
+          <FindingsTab
+            key="source_trust"
+            id={id}
+            scanner="source_trust"
+            examples={s.scope_summary?.example_by_scanner?.source_trust ?? 0}
+          />
+        </>
       ) : tab === 3 ? (
         <DependenciesTab id={id} />
       ) : tab === 4 ? (
@@ -235,28 +242,23 @@ export function ScanResult({ id }: { id: string }) {
           partial={s.analysis?.stages?.data_flow?.status === "PARTIAL"}
         />
       ) : (
-        <FindingsTab key="correlation" id={id} scanner="correlation" />
+        <>
+          <Notice title="정적 추론입니다 — 실제 실행·통신을 관측한 결과가 아닙니다">
+            개별 탐지가 있어도 실제 데이터 흐름이나 의존 근거가 없으면 상관 위험으로 만들지 않습니다. 민감값 내용은 표시하지 않습니다.
+          </Notice>
+          {s.analysis?.correlation && (
+            <div className="my-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <StatTile label="상관 위험" value={s.analysis.correlation.findings} sub={`Critical ${s.analysis.correlation.critical} · High ${s.analysis.correlation.high}`} />
+              <StatTile label="평가한 규칙" value={s.analysis.correlation.rules_evaluated} sub="평가한 규칙 수" />
+              <StatTile label="평가한 경로" value={s.analysis.correlation.paths_evaluated} sub="평가한 경로 수" />
+              <StatTile label="억제됨" value={s.analysis.correlation.suppressed} sub="억제된 탐지 · 숨기지 않고 집계" />
+            </div>
+          )}
+          <FindingsTab key="correlation" id={id} scanner="correlation" />
+        </>
       )}
     </div>
   );
-}
-const stageNames = [
-  ["collect", "소스 수집"],
-  ["checkov", "Checkov 보안 검사"],
-  ["parse", "Terraform 코드 분석"],
-  ["graph", "의존성 그래프"],
-  ["source_trust", "공급망 신뢰"],
-  ["data_flow", "데이터 흐름"],
-  ["correlation", "상관 위험"],
-  ["persistence", "결과 저장"],
-];
-function stageStatus(s: Scan, key: string) {
-  if (s.failed_stage === key) return "FAILED";
-  if (key !== "collect") return s.analysis?.stages?.[key]?.status || "PENDING";
-  // 업로드한 모듈은 commit이 없다. 분석이 시작됐으면 수집은 끝난 것이다.
-  if (s.commit_hash || s.analysis) return "COMPLETED";
-  if (s.status === "COLLECTING") return "RUNNING";
-  return s.status === "FAILED" ? "FAILED" : "PENDING";
 }
 function Progress({ scan: s }: { scan: Scan }) {
   const stages = stageNames.map(([key, label]) => ({
@@ -274,28 +276,9 @@ function Progress({ scan: s }: { scan: Scan }) {
       ))}
     </div>
   );
-  // 진행 중일 때만 크게 보여 주고, 끝난 뒤에는 한 줄로 접는다.
-  if (!["COMPLETED", "FAILED"].includes(s.status))
-    return <Panel title="분석 진행">{grid}</Panel>;
-  const count = (status: string) =>
-    stages.filter((x) => x.status === status).length;
-  const line = [
-    `${stages.length}단계 중 ${count("COMPLETED")}단계 완료`,
-    count("PARTIAL") && `${count("PARTIAL")}단계 부분 분석`,
-    count("FAILED") && `${count("FAILED")}단계 실패`,
-    count("SKIPPED") && `${count("SKIPPED")}단계 건너뜀`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  return (
-    <details className="group my-4">
-      <summary className="flex cursor-pointer list-none items-center gap-1 text-14 text-ink-2 hover:text-navy">
-        {line}
-        <ChevronDown size={15} className="transition group-open:rotate-180" />
-      </summary>
-      <div className="mt-3">{grid}</div>
-    </details>
-  );
+  // 진행 중일 때만 보여 준다. 끝난 뒤에는 요약 탭의 파이프라인이 대신한다.
+  if (["COMPLETED", "FAILED"].includes(s.status)) return null;
+  return <Panel title="분석 진행">{grid}</Panel>;
 }
 const stageWords: Record<string, string> = {
   parse: "Terraform 코드",
@@ -320,22 +303,6 @@ function Summary({ scan: s }: { scan: Scan }) {
   }).filter(([, v]) => v != null);
   return (
     <>
-      <section className="max-w-3xl">
-        <h2 className="mb-4 text-16 font-semibold">
-          위험도 분포{" "}
-          <span className="ml-1 font-normal tabular-nums text-ink-3">
-            탐지 {s.summary.total}
-          </span>
-        </h2>
-        <div className="mb-4 grid gap-4 sm:grid-cols-4">
-          <StatTile label="탐지" value={s.summary.total} sub="본체 기준" />
-          <StatTile label="Critical" value={s.summary.critical} />
-          <StatTile label="High" value={s.summary.high} />
-          <StatTile label="미분류" value={s.summary.unknown} sub="심각도 미제공" />
-        </div>
-        <SeverityBars summary={s.summary} />
-        <ExampleNote summary={s.scope_summary} />
-      </section>
       <dl className="mt-8 flex flex-wrap gap-x-12 gap-y-4">
         {s.duration_ms != null && (
           <div>

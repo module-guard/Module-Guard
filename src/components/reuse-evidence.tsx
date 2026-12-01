@@ -29,8 +29,8 @@ export function ReuseEvidence({
     ...new Set(reused.flatMap((r) => [r.target_scan_id, r.source_scan_id!])),
   ];
   return (
-    <section aria-label="검사 재사용" className="space-y-3">
-      <h2 className="text-xl font-bold">검사 재사용 근거</h2>
+    <section aria-label="검사 재사용" className="my-4 space-y-3 rounded-r10 border border-line bg-surface p-4 text-14">
+      <h2 className="text-16 font-semibold">검사 재사용 근거</h2>
       <p>검사 재사용 간선은 모듈의 복사·파생 관계와 다릅니다.</p>
       {!r.data ? (
         <State {...r} />
@@ -57,7 +57,7 @@ export function ReuseEvidence({
           />
           <ul>
             {rows.map((row) => (
-              <li key={row.id} className="border p-3 break-all">
+              <li key={row.id} className="my-2 break-all rounded-r6 border border-line p-3 text-13">
                 <strong>
                   {row.reused ? "검사 결과 재사용" : "새 검사 필요"}
                 </strong>
