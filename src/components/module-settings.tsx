@@ -27,9 +27,9 @@ function Section({
   return (
     <section
       aria-label={title}
-      className="rounded-lg border border-line bg-white p-5"
+      className="rounded-r10 border border-line bg-surface p-4"
     >
-      <h2 className="text-base font-semibold">{title}</h2>
+      <h2 className="text-16 font-semibold">{title}</h2>
       {children}
     </section>
   );
@@ -79,7 +79,7 @@ function Basics({ detail, reload }: { detail: Detail; reload: () => void }) {
             aria-describedby="settings-name-help"
             onChange={(e) => setName(e.target.value.toLowerCase())}
           />
-          <p id="settings-name-help" className="mt-1 text-xs text-ink-3">
+          <p id="settings-name-help" className="mt-1 text-13 text-ink-3">
             {renamed
               ? `주소가 /@${detail.owner}/${NAME.test(name) ? name : "…"}(으)로 바뀌고, 이전 주소는 더 이상 열리지 않습니다.`
               : "영문 소문자, 숫자, -, _ 만 쓸 수 있습니다."}
@@ -130,7 +130,7 @@ function VisibilitySetting({
           : "나만 볼 수 있고 탐색과 프로필에 나오지 않습니다."}
       </p>
       {isPublic && detail.fork_count > 0 && (
-        <p className="mt-1 text-xs text-ink-3">
+        <p className="mt-1 text-13 text-ink-3">
           비공개로 바꿔도 이미 가져간 {detail.fork_count}개의 사본은 그대로
           남습니다.
         </p>
@@ -176,9 +176,9 @@ function Delete({ detail }: { detail: Detail }) {
   return (
     <section
       aria-label="모듈 삭제"
-      className="rounded-lg border border-red-200 bg-white p-5"
+      className="rounded-r10 border border-sev-critical bg-surface p-4"
     >
-      <h2 className="text-base font-semibold text-sev-critical-fg">모듈 삭제</h2>
+      <h2 className="text-16 font-semibold text-sev-critical-fg">모듈 삭제</h2>
       <p className="mt-2 text-ink-2">
         모든 버전과 검사 결과, 별표가 함께 지워지며 되돌릴 수 없습니다. 다른
         사람이 가져간 사본은 그대로 남습니다.
@@ -192,7 +192,7 @@ function Delete({ detail }: { detail: Detail }) {
         }}
       >
         <DialogTrigger asChild>
-          <Button type="button" variant="outline" className="mt-4 text-sev-critical-fg">
+          <Button type="button" variant="danger" className="mt-4">
             이 모듈 삭제
           </Button>
         </DialogTrigger>
@@ -246,7 +246,7 @@ function Delete({ detail }: { detail: Detail }) {
             )}
             <Button
               type="submit"
-              className="bg-red-700 hover:bg-red-800"
+              variant="danger"
               disabled={busy || typed !== detail.name}
             >
               {busy ? "삭제 중…" : "영구 삭제"}
@@ -266,7 +266,11 @@ export function ModuleSettings({
   reload: () => void;
 }) {
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="max-w-3xl space-y-5">
+      <div>
+        <h2 className="text-24 font-bold">설정</h2>
+        <p className="mt-1 text-14 text-ink-2">이름·설명·공개 여부를 바꾸고 모듈을 삭제합니다.</p>
+      </div>
       <Basics
         key={`${detail.name}:${detail.description}`}
         detail={detail}

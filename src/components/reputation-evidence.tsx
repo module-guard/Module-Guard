@@ -19,6 +19,39 @@ const axes: Record<string, string> = {
   tests: "테스트",
   popularity: "인기도",
 };
+const statusColor: Record<string, string> = { confirmed: "#059669", insufficient: "#D97706", failed: "#DC2626", stale: "#EA580C", not_applicable: "#CBD2E1" };
+/** 영역별 근거 상태 누적 막대. 총점·퍼센트 헤드라인은 만들지 않는다. 미확인은 빗금으로 남긴다. */
+function StatusStack({ metrics, axisNames }: { metrics: { axis: string; status: string }[]; axisNames: Record<string, string> }) {
+  const byAxis = new Map<string, Map<string, number>>();
+  for (const m of metrics) {
+    const a = byAxis.get(m.axis) ?? new Map<string, number>();
+    a.set(m.status, (a.get(m.status) ?? 0) + 1);
+    byAxis.set(m.axis, a);
+  }
+  if (!byAxis.size) return null;
+  const order = ["confirmed", "insufficient", "stale", "failed", "unverified", "not_applicable"];
+  return (
+    <section aria-label="영역별 근거 상태" className="rounded-r10 border border-line bg-surface p-4">
+      <h3 className="text-16 font-semibold">영역별 근거 상태</h3>
+      <p className="mb-3 mt-1 text-13 text-ink-3">항목 수 기준 · 확인된 항목이 많아도 안전을 뜻하지 않습니다</p>
+      <ul className="mb-3 flex flex-wrap gap-4 text-13 text-ink-2">
+        {order.map((k) => (
+          <li key={k} className="flex items-center gap-1.5"><i className={`h-3 w-3 rounded-sm ${k === "unverified" ? "hatch" : ""}`} style={k === "unverified" ? undefined : { background: statusColor[k] }} />{states[k] ?? k}</li>
+        ))}
+      </ul>
+      <ul className="space-y-2">
+        {[...byAxis].map(([axis, counts]) => (
+          <li key={axis} className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-3 text-13">
+            <span className="text-ink-2">{axisNames[axis] ?? axis}</span>
+            <span className="flex h-3 overflow-hidden rounded-full bg-line" role="img" aria-label={order.filter((k) => counts.get(k)).map((k) => `${states[k] ?? k} ${counts.get(k)}`).join(", ")}>
+              {order.map((k) => counts.get(k) ? <span key={k} className={k === "unverified" ? "hatch" : ""} style={{ flex: counts.get(k), background: k === "unverified" ? undefined : statusColor[k] }} /> : null)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 export function ReputationEvidence({
   owner,
   name,
@@ -64,7 +97,7 @@ export function ReputationEvidence({
   }
   return (
     <section aria-label="평판 근거" className="space-y-4">
-      <h2 className="text-xl font-bold">평판 근거와 변화</h2>
+      <h2 className="text-20 font-semibold">평판 근거와 변화</h2>
       <p>
         독립 평가가 완료되지 않아 총점을 제공하지 않습니다. 평판은 서명 실패나
         중대한 보안 위험을 상쇄하지 않습니다.
@@ -73,7 +106,7 @@ export function ReputationEvidence({
         <button
           disabled={busy}
           onClick={collect}
-          className="rounded border p-3"
+          className="h-ctl-md rounded-r6 bg-brand px-4 text-14 font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
         >
           {busy ? "수집 중…" : "공개 평판 근거 수집"}
         </button>
@@ -92,7 +125,7 @@ export function ReputationEvidence({
           </p>
           <label>
             개인 보기 필터 (평가 정책은 유지){" "}
-            <select value={axis} onChange={(e) => setAxis(e.target.value)}>
+            <select className="ml-2 h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14" value={axis} onChange={(e) => setAxis(e.target.value)}>
               <option value="">전체 영역</option>
               {Object.entries(axes).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -122,11 +155,12 @@ export function ReputationEvidence({
             확인된 원자료이며 좋은 평가를 뜻하지 않습니다. 7일이 지난 자료는
             아래 상태를 확인하세요.
           </p>
-          <ul>
+          <StatusStack metrics={(latest.metrics ?? []).filter((m) => !axis || m.axis === axis)} axisNames={axes} />
+          <ul className="space-y-2">
             {(latest.metrics ?? [])
               .filter((m) => !axis || m.axis === axis)
               .map((m) => (
-                <li key={m.id} className="rounded border p-3">
+                <li key={m.id} className="rounded-r10 border border-line bg-surface p-3 text-14">
                   <details>
                     <summary>
                       {axes[m.axis]} · {m.id} · {states[m.status]} ·{" "}

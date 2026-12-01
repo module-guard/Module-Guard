@@ -283,12 +283,13 @@ export function VersionCompare({
     r.data?.changes?.filter((c) => !filter || c.change === filter) ?? [];
   return (
     <section className="space-y-3" aria-label="버전 비교">
-      <h2 className="text-xl font-bold">버전별 리소스·위험 비교</h2>
+      <h2 className="text-20 font-semibold">버전별 리소스·위험 비교</h2>
       <div className="flex flex-wrap gap-4">
         {(["A", "B"] as const).map((side) => (
           <label key={side}>
             버전 {side}{" "}
             <select
+              className="h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14"
               value={side === "A" ? before : after}
               onChange={(e) => {
                 (side === "A" ? setBefore : setAfter)(e.target.value);
@@ -303,7 +304,7 @@ export function VersionCompare({
         ))}
         <label>
           변경 필터{" "}
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <select className="h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14" value={filter} onChange={(e) => setFilter(e.target.value)}>
             {["", "added", "removed", "modified", "unchanged", "uncertain"].map(
               (v) => (
                 <option key={v} value={v}>
@@ -330,19 +331,13 @@ export function VersionCompare({
             {r.data.tool_conditions_equal ? "동일" : "상이하거나 미확인"}
           </p>
           {(r.data.reasons ?? []).map((x) => (
-            <p key={x} role="status">
+            <p key={x} role="status" className="rounded-r10 bg-sev-medium-bg px-4 py-3 text-14 text-sev-medium-fg">
               {x === "INCOMPLETE_ANALYSIS"
                 ? "불완전한 분석 — 위험 감소를 확정할 수 없습니다."
                 : "도구·규칙 조건이 다르거나 기록이 부족합니다."}
             </p>
           ))}
-          <div className="flex flex-wrap gap-3">
-            {Object.entries(r.data.counts ?? {}).map(([k, v]) => (
-              <span className="rounded border p-2" key={k}>
-                {k}: {v}
-              </span>
-            ))}
-          </div>
+          <DivergingCounts counts={r.data.counts ?? {}} />
           <GraphCanvas
             label="버전 변경 리소스"
             nodes={changes
@@ -399,6 +394,37 @@ export function VersionCompare({
         </>
       )}
     </section>
+  );
+}
+const kindLabels: Record<string, string> = { resource: "리소스", edge: "연결", finding: "탐지" };
+/** counts 키 `kind:change`(예: resource:added)를 종류별로 나눠 삭제(왼쪽)·추가(오른쪽) 막대로 그린다. */
+function DivergingCounts({ counts }: { counts: Record<string, number> }) {
+  const rows = new Map<string, Record<string, number>>();
+  for (const [k, v] of Object.entries(counts)) {
+    const [kind, change] = k.includes(":") ? k.split(":") : ["기타", k];
+    rows.set(kind, { ...(rows.get(kind) ?? {}), [change]: v });
+  }
+  if (!rows.size) return null;
+  const max = Math.max(1, ...[...rows.values()].flatMap((r) => [r.added ?? 0, r.removed ?? 0]));
+  return (
+    <div className="rounded-r10 border border-line bg-surface p-4" role="group" aria-label="변경 요약">
+      <ul className="mb-3 flex gap-4 text-13 text-ink-2">
+        <li className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm bg-sev-critical" />삭제</li>
+        <li className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm bg-ok" />추가</li>
+      </ul>
+      <ul className="space-y-2">
+        {[...rows].map(([kind, r]) => (
+          <li key={kind} className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-3 text-13">
+            <span className="font-semibold text-ink">{kindLabels[kind] ?? kind}</span>
+            <span className="grid grid-cols-2 items-center" role="img" aria-label={`삭제 ${r.removed ?? 0}, 추가 ${r.added ?? 0}`}>
+              <span className="flex justify-end border-r border-line-strong pr-px"><i className="block h-3 rounded-l-sm bg-sev-critical" style={{ width: `${((r.removed ?? 0) / max) * 100}%` }} /></span>
+              <span><i className="block h-3 rounded-r-sm bg-ok" style={{ width: `${((r.added ?? 0) / max) * 100}%` }} /></span>
+            </span>
+            <span className="whitespace-nowrap text-ink-3">삭제 {r.removed ?? 0} · 추가 {r.added ?? 0} · 변경 {r.modified ?? 0}{r.unchanged != null && ` · 동일 ${r.unchanged} 숨김`}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 export function VerificationTimeline({
