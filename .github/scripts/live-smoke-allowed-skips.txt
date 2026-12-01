@@ -6,4 +6,4 @@ live: terraform-aws-vpc downloads into a tree that passes init and validate
 live: terraform-aws-eks downloads into a tree that passes init and validate
 # Need a hand-prepared scan id (GRAPH_AUDIT_SCAN_ID); never set in CI.
 existing VPC scan: full flow count and grouped attribute edges
-large dependency graph remains navigable
+large dependency graph remains navigable without dropping nodes or edges
