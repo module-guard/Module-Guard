@@ -174,7 +174,7 @@ export function TopNav() {
     <header className="sticky top-0 z-40 border-b border-line bg-white">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-4 sm:px-8">
         <button
-          className="-ml-1 flex h-ctl-md w-ctl-md items-center justify-center rounded-r6 border border-line-strong lg:hidden"
+          className="flex h-ctl-md w-ctl-md items-center justify-center rounded-r6 border border-line-strong lg:hidden"
           onClick={() => setOpen(!open)}
           aria-label={open ? "메뉴 닫기" : "메뉴 열기"}
           aria-expanded={open}
