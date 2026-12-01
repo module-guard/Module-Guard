@@ -136,7 +136,7 @@ export function ReputationEvidence({
                     {m.reason && <p>{m.reason}</p>}
                     {m.source_url ? (
                       <a
-                        className="text-brand underline break-all"
+                        className="text-brand-text underline break-all"
                         href={m.source_url}
                         target="_blank"
                         rel="noreferrer"

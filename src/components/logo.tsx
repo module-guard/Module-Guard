@@ -19,7 +19,7 @@ export function Logo({
       />
       {!small && (
         <span className={nav ? "text-16 font-bold text-navy" : "text-[21px] font-bold tracking-[-.8px]"}>
-          ModuleGuard<span className="text-brand">.</span>
+          ModuleGuard<span className="text-brand-text">.</span>
         </span>
       )}
     </div>

@@ -31,7 +31,7 @@ export function AttemptLinks({ scan }: { scan: Scan }) {
     <nav aria-label="검사 시도" className="flex flex-wrap gap-4 text-sm">
       {scan.retry_of && (
         <Link
-          className="flex items-center gap-1 text-brand"
+          className="flex items-center gap-1 text-brand-text"
           href={attemptHref(repository, scan.retry_of)}
         >
           <ArrowLeft size={14} />
@@ -40,7 +40,7 @@ export function AttemptLinks({ scan }: { scan: Scan }) {
       )}
       {scan.retried_by && (
         <Link
-          className="flex items-center gap-1 text-brand"
+          className="flex items-center gap-1 text-brand-text"
           href={attemptHref(repository, scan.retried_by)}
         >
           다음 시도
@@ -184,7 +184,7 @@ function OwnerRetry({
       <Panel title="다시 시도">
         <p>
           무결성 불일치가 확인된 버전은 다시 시도할 수 없습니다.{" "}
-          <Link className="font-semibold text-brand" href={newVersionHref}>
+          <Link className="font-semibold text-brand-text" href={newVersionHref}>
             새 버전으로 올리기
           </Link>
         </p>
@@ -284,11 +284,11 @@ function RetryForm({
   const needsAck = (report?.warnings.length ?? 0) > 0;
   return (
     <Panel title="다시 시도">
-      <p className="text-slate-600">
+      <p className="text-ink-2">
         원래 등록한 출처와 같은 소스를 다시 준비해 검사를 새로 실행합니다. 이번
         검사 기록은 그대로 남고 새 시도와 연결됩니다.
       </p>
-      <p className="mt-1 text-xs text-slate-500">
+      <p className="mt-1 text-xs text-ink-3">
         원래 출처:{" "}
         {originType === "UPLOAD"
           ? "zip 파일 업로드"
@@ -299,12 +299,12 @@ function RetryForm({
       {problem && (
         <div
           role="alert"
-          className="mt-4 rounded bg-red-50 px-4 py-3 text-red-800"
+          className="mt-4 rounded bg-sev-critical-bg px-4 py-3 text-sev-critical-fg"
         >
           <p className="font-semibold">{problem.message}</p>
           {existing && (
             <Link
-              className="mt-2 inline-block font-semibold text-brand"
+              className="mt-2 inline-block font-semibold text-brand-text"
               href={attemptHref(repository, existing)}
             >
               이미 시작된 새 시도 보기
@@ -312,7 +312,7 @@ function RetryForm({
           )}
           {problem.login && (
             <a
-              className="mt-2 inline-block font-semibold text-brand"
+              className="mt-2 inline-block font-semibold text-brand-text"
               href={loginUrl(path)}
             >
               GitHub로 로그인
@@ -320,7 +320,7 @@ function RetryForm({
           )}
           {problem.newVersion && (
             <Link
-              className="mt-2 inline-block font-semibold text-brand"
+              className="mt-2 inline-block font-semibold text-brand-text"
               href={newVersionHref}
             >
               새 버전으로 올리기

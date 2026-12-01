@@ -191,7 +191,7 @@ function NeighborhoodControls({
           </label>
         ))}
       </fieldset>
-      <p className="my-2 text-xs text-slate-500">
+      <p className="my-2 text-xs text-ink-3">
         선언 → 의존 대상 · 노드를 더블클릭하여 중심 변경
       </p>
       <p className="my-2 text-sm">

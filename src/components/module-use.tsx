@@ -58,23 +58,23 @@ function Field({
         htmlFor={id}
       >
         <span className="font-mono text-[13px] text-ink">{variable.name}</span>
-        <span className="ml-2 font-mono text-12 font-normal text-slate-500">
+        <span className="ml-2 font-mono text-12 font-normal text-ink-3">
           {variable.type || "any"}
         </span>
         {variable.required && (
-          <span className="ml-2 text-12 font-semibold text-brand">
+          <span className="ml-2 text-12 font-semibold text-brand-text">
             필수
           </span>
         )}
       </label>
       {variable.description && (
-        <p className="mb-1.5 text-xs text-slate-500">{variable.description}</p>
+        <p className="mb-1.5 text-xs text-ink-3">{variable.description}</p>
       )}
       {variable.sensitive ? (
         // 민감한 값은 폼으로 받지 않는다. 코드에는 var.<이름>만 들어간다.
         <div
           id={id}
-          className="rounded-lg border border-line bg-[#fafbfe] px-3 py-2.5 text-xs text-slate-600"
+          className="rounded-lg border border-line bg-[#fafbfe] px-3 py-2.5 text-xs text-ink-2"
         >
           <p>
             민감한 값이라 여기에 입력하지 않습니다. 실행할 때 환경 변수로
@@ -132,17 +132,17 @@ function Field({
         />
       )}
       {!variable.sensitive && !variable.required && kind !== "bool" && (
-        <p className="mt-1 break-all font-mono text-12 text-slate-500">
+        <p className="mt-1 break-all font-mono text-12 text-ink-3">
           기본값: {variable.default ?? "null"}
         </p>
       )}
       {kind === "json" && !variable.sensitive && (
-        <p className="mt-1 text-12 text-slate-500">
+        <p className="mt-1 text-12 text-ink-3">
           JSON으로 입력합니다. 값은 코드가 아니라 데이터로만 들어갑니다.
         </p>
       )}
       {problem && (
-        <p role="alert" className="mt-1 text-xs text-red-700">
+        <p role="alert" className="mt-1 text-xs text-sev-critical-fg">
           {problem}
         </p>
       )}
@@ -155,10 +155,10 @@ function CodeBlock({ name, code }: { name: string; code: string }) {
   return (
     <figure className="overflow-hidden rounded-lg border border-line bg-white">
       <figcaption className="flex items-center justify-between border-b border-line px-4 py-2">
-        <span className="font-mono text-xs text-slate-600">{name}</span>
+        <span className="font-mono text-xs text-ink-2">{name}</span>
         <button
           type="button"
-          className="flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-brand"
+          className="flex items-center gap-1 text-xs font-semibold text-ink-2 hover:text-brand-text"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(code);
@@ -336,7 +336,7 @@ export function ModuleUse({
         onSubmit={(e) => e.preventDefault()}
       >
         {variables.length === 0 && (
-          <p className="text-slate-500">
+          <p className="text-ink-3">
             {version.variables
               ? "이 모듈은 입력 변수가 없습니다."
               : "변수 정보를 읽지 못해 폼을 만들 수 없습니다. 코드는 그대로 쓸 수 있습니다."}
@@ -350,7 +350,7 @@ export function ModuleUse({
           >
             <summary className="cursor-pointer px-4 py-3 font-semibold">
               고급 설정{" "}
-              <span className="font-normal text-slate-500">
+              <span className="font-normal text-ink-3">
                 (기본값이 있는 변수 {optional.length}개)
               </span>
             </summary>
@@ -365,7 +365,7 @@ export function ModuleUse({
         className="space-y-4 lg:sticky lg:top-20 lg:self-start"
       >
         {problem && !problem.variable && (
-          <p role="alert" className="rounded bg-red-50 px-4 py-3 text-red-800">
+          <p role="alert" className="rounded bg-sev-critical-bg px-4 py-3 text-sev-critical-fg">
             {problem.text}
           </p>
         )}
@@ -374,7 +374,7 @@ export function ModuleUse({
             {preview.missing_required.length > 0 && (
               <p
                 role="status"
-                className="rounded bg-amber-50 px-4 py-3 text-amber-900"
+                className="rounded bg-sev-medium-bg px-4 py-3 text-sev-medium-fg"
               >
                 필수 값 {preview.missing_required.length}개가 비어 있습니다:{" "}
                 <span className="font-mono text-[12px]">
@@ -388,7 +388,7 @@ export function ModuleUse({
             {preview.variables_tf && (
               <>
                 <CodeBlock name="variables.tf" code={preview.variables_tf} />
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-ink-2">
                   민감한 값 {preview.sensitive.length}개는 코드에 쓰지 않고{" "}
                   {preview.sensitive.map((name) => (
                     <code key={name} className="mr-1 font-mono text-[12px]">
@@ -400,7 +400,7 @@ export function ModuleUse({
               </>
             )}
             <div className="flex flex-wrap items-center gap-3">
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-ink-3">
                 일반 변수로 생성한 파일은 검증용 ZIP에 보관됩니다. 비밀값은
                 입력하지 마세요.
               </p>
@@ -428,17 +428,17 @@ export function ModuleUse({
                 <Download size={15} />
                 {busy ? "만드는 중…" : "zip 내려받기"}
               </Button>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-ink-3">
                 {preview.filename} · <code>modules/</code>에 모듈 파일(
                 {preview.version}), 루트에 위 코드
               </span>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-ink-3">
               압축을 풀고 그 폴더에서 <code>terraform init</code>을 실행하면
               됩니다. 생성된 파일은 무결성 검증용 ZIP에 보관됩니다.
             </p>
             {preview.git_source && (
-              <div className="rounded-lg border border-line bg-[#fafbfe] px-4 py-3 text-xs text-slate-600">
+              <div className="rounded-lg border border-line bg-[#fafbfe] px-4 py-3 text-xs text-ink-2">
                 <p>
                   내려받지 않고 GitHub에서 바로 쓰려면 <code>source</code>를
                   이렇게 바꿉니다(검사한 커밋에 고정).
@@ -450,7 +450,7 @@ export function ModuleUse({
             )}
           </>
         ) : (
-          !problem && <p className="text-slate-500">코드를 만드는 중…</p>
+          !problem && <p className="text-ink-3">코드를 만드는 중…</p>
         )}
       </section>
     </div>

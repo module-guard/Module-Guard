@@ -32,26 +32,26 @@ export function FailedCard({
     <div className="panel flex flex-col gap-2 p-5">
       <h2 className="truncate">{card.name}</h2>
       <RepositorySecurityBadge card={card} />
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-ink-3">
         {card.failure
           ? explainScanError(card.failure)
           : "검사에 실패해 등록되지 않았습니다."}
       </p>
       {error && (
-        <p role="alert" className="text-xs text-red-700">
+        <p role="alert" className="text-xs text-sev-critical-fg">
           {error}
         </p>
       )}
       <p className="mt-auto flex gap-4">
         <Link
-          className="text-brand"
+          className="text-brand-text"
           href={`/new?name=${encodeURIComponent(card.name)}`}
         >
           다시 시도
         </Link>
         <button
           type="button"
-          className="text-red-700"
+          className="text-sev-critical-fg"
           onClick={async () => {
             try {
               await api.DELETE("/api/repositories/{name}", {
@@ -119,17 +119,17 @@ export function Profile({ login }: { login: string }) {
             className="h-16 w-16 rounded-full"
           />
         ) : (
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#eeebff] text-xl font-bold uppercase text-brand">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#eeebff] text-xl font-bold uppercase text-brand-text">
             {user.login.slice(0, 2)}
           </span>
         )}
         <div className="min-w-0">
           <h1 className="truncate">{user.name || user.login}</h1>
-          <p className="text-slate-500">@{user.login}</p>
+          <p className="text-ink-3">@{user.login}</p>
         </div>
       </div>
       {user.mirror && (
-        <p className="mt-4 rounded bg-slate-100 px-4 py-3 text-slate-600">
+        <p className="mt-4 rounded bg-sev-info-bg px-4 py-3 text-ink-2">
           <strong className="text-ink">미러 계정</strong>입니다. 공개 원본
           저장소의 특정 릴리스를 그대로 옮겨 검사해 둔 것으로, ModuleGuard가
           운영하며 원 저작자와는 무관합니다. 각 모듈 페이지에 원본 주소와
@@ -147,10 +147,10 @@ export function Profile({ login }: { login: string }) {
             scroll={false}
             onClick={() => setOffset(0)}
             aria-current={kind === key ? "page" : undefined}
-            className={`whitespace-nowrap border-b-2 px-1 py-3 ${kind === key ? "border-brand font-semibold text-brand" : "border-transparent text-slate-500"}`}
+            className={`whitespace-nowrap border-b-2 px-1 py-3 ${kind === key ? "border-brand font-semibold text-brand-text" : "border-transparent text-ink-3"}`}
           >
             {label}
-            <span className="ml-1.5 text-xs font-normal tabular-nums text-slate-400">
+            <span className="ml-1.5 text-xs font-normal tabular-nums text-ink-3">
               {user[count]}
             </span>
           </Link>
@@ -180,7 +180,7 @@ export function Profile({ login }: { login: string }) {
             )}
           </div>
           {!list.data.length && (
-            <p className="text-slate-500">
+            <p className="text-ink-3">
               {kind === "owned"
                 ? "아직 올린 모듈이 없습니다."
                 : kind === "forked"

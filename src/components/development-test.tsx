@@ -54,13 +54,13 @@ export function DevelopmentTest() {
   return (
     <>
       <h1>개발 검증 모드</h1>
-      <p className="my-4 rounded bg-amber-50 px-4 py-3 text-amber-800">
+      <p className="my-4 rounded bg-sev-medium-bg px-4 py-3 text-sev-medium-fg">
         개발 모드 · Fixture 시나리오는 실제 GitHub 검사가 아님
       </p>
       <SystemStatus />
       <Panel title="저장소 검사">
         <button
-          className="mb-3 text-brand"
+          className="mb-3 text-brand-text"
           onClick={() =>
             setSource(
               "https://github.com/terraform-aws-modules/terraform-aws-vpc",
@@ -86,7 +86,7 @@ export function DevelopmentTest() {
             검사 시작
           </button>
           <button
-            className="rounded border border-violet-200 px-4 py-2 text-brand"
+            className="rounded border border-violet-200 px-4 py-2 text-brand-text"
             disabled={busy}
             onClick={() => start(true)}
           >
@@ -94,7 +94,7 @@ export function DevelopmentTest() {
           </button>
         </div>
         {error && (
-          <p role="alert" className="mt-3 text-red-700">
+          <p role="alert" className="mt-3 text-sev-critical-fg">
             {error}
           </p>
         )}
@@ -108,7 +108,7 @@ export function DevelopmentTest() {
             onChange={(e) => setId(e.target.value)}
           />
         </label>
-        <button className="my-3 text-brand" disabled={!id} onClick={check}>
+        <button className="my-3 text-brand-text" disabled={!id} onClick={check}>
           API 결과 확인
         </button>
         <div className="flex flex-wrap gap-3">
@@ -121,7 +121,7 @@ export function DevelopmentTest() {
       </Panel>
       {id && (
         <>
-          <Link className="text-brand" href={`/scans/${id}`}>
+          <Link className="text-brand-text" href={`/scans/${id}`}>
             검사 결과 페이지 열기 →
           </Link>
           <ScanResult key={id} id={id} />

@@ -46,7 +46,7 @@ export function ScanModule() {
           </Button>
         </div>
         {error && (
-          <p role="alert" className="mt-3 text-red-700">
+          <p role="alert" className="mt-3 text-sev-critical-fg">
             {error}
           </p>
         )}
@@ -54,7 +54,7 @@ export function ScanModule() {
           {["보안 설정", "공급망 신뢰", "상관 위험"].map((x) => (
             <li
               key={x}
-              className="rounded-full border border-line bg-white px-3 py-1 text-xs text-slate-500"
+              className="rounded-full border border-line bg-white px-3 py-1 text-xs text-ink-3"
             >
               {x}
             </li>

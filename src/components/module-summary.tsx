@@ -114,7 +114,7 @@ export function ModuleSummary({ detail, version, base, openIntegrity }: { detail
           {actions.map(({ title, icon: Icon, text, href, cta }) => (
             <Card key={title} title={title}>
               <div className="flex gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-r6 bg-brand-soft text-brand"><Icon size={20} aria-hidden /></span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-r6 bg-brand-soft text-brand-text"><Icon size={20} aria-hidden /></span>
                 <p className="text-13 text-ink-2">{text}</p>
               </div>
               {href ? (

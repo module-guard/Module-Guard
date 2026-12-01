@@ -116,7 +116,7 @@ export function FlowGraph({
         />
         선언별 묶기 (속성 연결 유지)
       </label>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-ink-3">
         원본 흐름 노드 {nodes.length}개 · 연결 {edges.length}개 ·{" "}
         {grouped
           ? "묶인 속성은 노드 상세에서 확인할 수 있습니다."

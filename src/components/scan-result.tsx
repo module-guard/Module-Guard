@@ -22,6 +22,7 @@ import {
   Time,
   type Scan,
 } from "./live-shared";
+import { StatTile } from "./ui/card";
 import { FindingsTab, DependenciesTab, FlowsTab } from "./analysis-tabs";
 import {
   AnalysisCoverage,
@@ -43,7 +44,7 @@ function CopyId({ id }: { id: string }) {
       type="button"
       title={id}
       aria-label="검사 ID 복사"
-      className="flex items-center gap-1 text-xs text-slate-400 hover:text-navy"
+      className="flex items-center gap-1 text-13 text-ink-3 hover:text-navy"
       onClick={async () => {
         await navigator.clipboard.writeText(id);
         setCopied(true);
@@ -85,11 +86,11 @@ export function ScanResult({ id }: { id: string }) {
   const s = r.data;
   return (
     <div className="page-enter">
-      <h1>{s.module.name}</h1>
+      <h1 className="text-32 font-bold">{s.module.name}</h1>
       {s.repository && (
-        <p className="mt-2 text-slate-600">
+        <p className="mt-2 text-14 text-ink-2">
           <Link
-            className="font-semibold text-brand"
+            className="font-semibold text-brand-text hover:underline"
             href={`/@${s.repository.owner}/${s.repository.name}`}
           >
             @{s.repository.owner}/{s.repository.name}
@@ -115,7 +116,7 @@ export function ScanResult({ id }: { id: string }) {
       <IntegritySummary info={s.integrity} />
       {s.error_message && (
         <Panel>
-          <p role="alert" className="text-red-700">
+          <p role="alert" className="text-sev-critical-fg">
             {explainScanError(s.error_message)}
           </p>
           <p className="mt-2">
@@ -125,7 +126,7 @@ export function ScanResult({ id }: { id: string }) {
       )}
       <ScanRetry scan={s} />
       <nav
-        className="my-5 flex gap-5 overflow-x-auto border-b border-line"
+        className="my-5 flex gap-1 overflow-x-auto border-b border-line"
         aria-label="검사 결과 탭"
       >
         {tabs.map((t, i) => {
@@ -137,13 +138,13 @@ export function ScanResult({ id }: { id: string }) {
           return (
             <button
               key={t.name}
-              className={`whitespace-nowrap border-b-2 px-1 py-3 ${tab === i ? "border-brand font-semibold text-brand" : "border-transparent text-slate-500"}`}
+              className={`whitespace-nowrap border-b-2 px-3 py-3 text-14 ${tab === i ? "border-brand font-semibold text-brand-text" : "border-transparent text-ink-3 hover:text-navy"}`}
               onClick={() => setTab(i)}
               aria-pressed={tab === i}
             >
               {t.name}
               {count != null && (
-                <span className="ml-1.5 text-xs font-normal tabular-nums text-slate-400">
+                <span className="ml-1.5 text-13 font-normal tabular-nums text-ink-3">
                   {count}
                 </span>
               )}
@@ -154,12 +155,12 @@ export function ScanResult({ id }: { id: string }) {
       {tab > 0 && ["COMPLETED", "FAILED"].includes(s.status) && (
         <aside
           aria-label="분석 범위 안내"
-          className={`my-4 rounded-lg border border-line p-4 ${analysisIncomplete(s) ? "text-amber-800" : "text-slate-600"}`}
+          className={`my-4 rounded-r10 p-4 text-14 ${analysisIncomplete(s) ? "bg-sev-medium-bg text-sev-medium-fg" : "bg-sev-info-bg text-sev-info-fg"}`}
         >
           <p>{coverageNotice(s)}</p>
           <button
             type="button"
-            className="mt-1 min-h-11 text-brand underline"
+            className="mt-1 min-h-11 font-semibold underline"
             onClick={() => {
               coverageFocusRequested.current = true;
               setTab(0);
@@ -179,7 +180,7 @@ export function ScanResult({ id }: { id: string }) {
             onOpenChange={setCoverageOpen}
             summaryRef={coverageSummary}
           />
-          <ScanProvenance key={s.id} scan={s} />
+          <ScanProvenance key={`provenance:${s.id}`} scan={s} />
           {s.repository && (
             <VerificationTimeline
               owner={s.repository.owner}
@@ -195,14 +196,14 @@ export function ScanResult({ id }: { id: string }) {
             />
           )}
           <details
-            className="my-6 rounded border p-4"
+            className="my-4 rounded-r10 border border-line bg-surface p-4 text-14 font-semibold"
             onToggle={(e) => setRiskOpen(e.currentTarget.open)}
           >
             <summary>정적 위험 경로·코드 근거 열기</summary>
             {riskOpen && <RiskPaths id={s.id} />}
           </details>
           <details
-            className="my-6 rounded border p-4"
+            className="my-4 rounded-r10 border border-line bg-surface p-4 text-14 font-semibold"
             onToggle={(e) => setDynamicOpen(e.currentTarget.open)}
           >
             <summary>동적 분석 비실행 데모 열기</summary>
@@ -266,8 +267,8 @@ function Progress({ scan: s }: { scan: Scan }) {
   const grid = (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {stages.map(({ key, label, status }) => (
-        <div key={key} className="rounded-lg border border-line bg-white p-3">
-          <p className="mb-2 text-xs">{label}</p>
+        <div key={key} className="rounded-r10 border border-line bg-surface p-3">
+          <p className="mb-2 text-13 font-semibold text-ink">{label}</p>
           <Badge value={status} />
         </div>
       ))}
@@ -288,7 +289,7 @@ function Progress({ scan: s }: { scan: Scan }) {
     .join(" · ");
   return (
     <details className="group my-4">
-      <summary className="flex cursor-pointer list-none items-center gap-1 text-slate-500 hover:text-navy">
+      <summary className="flex cursor-pointer list-none items-center gap-1 text-14 text-ink-2 hover:text-navy">
         {line}
         <ChevronDown size={15} className="transition group-open:rotate-180" />
       </summary>
@@ -319,20 +320,26 @@ function Summary({ scan: s }: { scan: Scan }) {
   }).filter(([, v]) => v != null);
   return (
     <>
-      <section className="max-w-2xl">
-        <h2 className="mb-4">
+      <section className="max-w-3xl">
+        <h2 className="mb-4 text-16 font-semibold">
           위험도 분포{" "}
-          <span className="ml-1 font-normal tabular-nums text-slate-400">
+          <span className="ml-1 font-normal tabular-nums text-ink-3">
             탐지 {s.summary.total}
           </span>
         </h2>
+        <div className="mb-4 grid gap-4 sm:grid-cols-4">
+          <StatTile label="탐지" value={s.summary.total} sub="본체 기준" />
+          <StatTile label="Critical" value={s.summary.critical} />
+          <StatTile label="High" value={s.summary.high} />
+          <StatTile label="미분류" value={s.summary.unknown} sub="심각도 미제공" />
+        </div>
         <SeverityBars summary={s.summary} />
         <ExampleNote summary={s.scope_summary} />
       </section>
       <dl className="mt-8 flex flex-wrap gap-x-12 gap-y-4">
         {s.duration_ms != null && (
           <div>
-            <dt className="text-xs text-slate-400">소요 시간</dt>
+            <dt className="text-13 text-ink-3">소요 시간</dt>
             <dd className="mt-1 tabular-nums">
               {(s.duration_ms / 1000).toFixed(1)}초
             </dd>
@@ -340,21 +347,21 @@ function Summary({ scan: s }: { scan: Scan }) {
         )}
         {s.commit_hash && (
           <div>
-            <dt className="text-xs text-slate-400">Commit</dt>
+            <dt className="text-13 text-ink-3">Commit</dt>
             <dd className="mt-1 font-mono" title={s.commit_hash}>
               {s.commit_hash.slice(0, 12)}
             </dd>
           </div>
         )}
         <div>
-          <dt className="text-xs text-slate-400">검사 시각</dt>
+          <dt className="text-13 text-ink-3">검사 시각</dt>
           <dd className="mt-1">
             <Time value={s.started_at || s.created_at} />
           </dd>
         </div>
       </dl>
       {s.warnings.length > 0 && (
-        <ul className="mt-6 space-y-1 text-xs text-amber-800">
+        <ul className="mt-6 space-y-1 text-xs text-sev-medium-fg">
           {s.warnings.map((w, i) => (
             <li key={i}>{explainWarning(w)}</li>
           ))}
@@ -362,7 +369,7 @@ function Summary({ scan: s }: { scan: Scan }) {
       )}
       {internals.length > 0 && (
         <details className="group mt-6">
-          <summary className="flex cursor-pointer list-none items-center gap-1 text-slate-500 hover:text-navy">
+          <summary className="flex cursor-pointer list-none items-center gap-1 text-ink-3 hover:text-navy">
             상세 정보
             <ChevronDown
               size={15}
@@ -372,7 +379,7 @@ function Summary({ scan: s }: { scan: Scan }) {
           <dl className="mt-3 flex flex-wrap gap-x-12 gap-y-4">
             {internals.map(([k, v]) => (
               <div key={k}>
-                <dt className="text-xs text-slate-400">{k}</dt>
+                <dt className="text-13 text-ink-3">{k}</dt>
                 <dd className="mt-1 tabular-nums">{v}</dd>
               </div>
             ))}

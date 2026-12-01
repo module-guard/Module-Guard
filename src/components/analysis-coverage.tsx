@@ -140,7 +140,7 @@ export function AnalysisCoverage({
     >
       <p
         className={
-          analysisIncomplete(scan) ? "text-amber-800" : "text-slate-600"
+          analysisIncomplete(scan) ? "text-sev-medium-fg" : "text-ink-2"
         }
       >
         {coverageNotice(scan)}
@@ -152,7 +152,7 @@ export function AnalysisCoverage({
       >
         <summary
           ref={summaryRef}
-          className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+          className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold text-brand-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
         >
           분석 범위·누락 원인
           <ChevronDown
@@ -162,7 +162,7 @@ export function AnalysisCoverage({
           />
         </summary>
         {!analysis ? (
-          <p className="mt-3 text-slate-500">
+          <p className="mt-3 text-ink-3">
             파일 집계와 상세 진단이 저장되지 않은 검사입니다.
           </p>
         ) : (
@@ -177,14 +177,14 @@ export function AnalysisCoverage({
                 ] as const
               ).map(([label, value]) => (
                 <div key={label}>
-                  <dt className="text-xs text-slate-500">{label}</dt>
+                  <dt className="text-xs text-ink-3">{label}</dt>
                   <dd className="mt-1 font-semibold tabular-nums">
                     {typeof value === "number" ? value : "정보 없음"}
                   </dd>
                 </div>
               ))}
             </dl>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-ink-3">
               파일 수는 구조 분석 파서가 처리한 Terraform 파일 기준이며 Checkov
               검사 범위와 다를 수 있습니다.
             </p>
@@ -203,13 +203,13 @@ export function AnalysisCoverage({
             )}
             {((analysis.external_modules ?? 0) > 0 ||
               analysis.external_transitive_depth_unknown) && (
-              <p className="mt-3 text-sm text-slate-600">
+              <p className="mt-3 text-sm text-ink-2">
                 외부 모듈은 선언된 연결을 표시하지만 내부 코드와 전이 의존 관계
                 전체를 분석한 결과는 아닙니다.
               </p>
             )}
             {(analysis.unresolved_references ?? 0) > 0 && (
-              <p className="mt-3 text-sm text-slate-600">
+              <p className="mt-3 text-sm text-ink-2">
                 미해결 참조는 의존 대상을 확인하지 못한 연결입니다. 탐지 건수나
                 실패 파일 수와는 다릅니다.
               </p>
@@ -230,7 +230,7 @@ export function AnalysisCoverage({
                     }}
                   />
                 </label>
-                <p role="status" className="my-3 text-xs text-slate-500">
+                <p role="status" className="my-3 text-xs text-ink-3">
                   전체 {diagnostics.length}건 중 {filtered.length}건 일치 ·{" "}
                   {filtered.length ? current * 20 + 1 : 0}–
                   {Math.min((current + 1) * 20, filtered.length)}건 표시
@@ -249,11 +249,11 @@ export function AnalysisCoverage({
                         <p className="mt-2 text-sm">{item.reason}</p>
                         <dl className="mt-2 space-y-1 text-xs">
                           <div>
-                            <dt className="text-slate-500">파일·경로</dt>
+                            <dt className="text-ink-3">파일·경로</dt>
                             <dd className="break-all font-mono">{item.file}</dd>
                           </div>
                           <div>
-                            <dt className="text-slate-500">모듈 경로</dt>
+                            <dt className="text-ink-3">모듈 경로</dt>
                             <dd className="break-all font-mono">
                               {item.module}
                             </dd>
@@ -263,7 +263,7 @@ export function AnalysisCoverage({
                     ))}
                 </ul>
                 {!filtered.length && (
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-ink-3">
                     일치하는 진단이 없습니다.
                   </p>
                 )}
@@ -274,7 +274,7 @@ export function AnalysisCoverage({
                   >
                     <button
                       type="button"
-                      className="min-h-11 px-3 text-brand"
+                      className="min-h-11 px-3 text-brand-text"
                       disabled={current === 0}
                       onClick={() => setPage(current - 1)}
                     >
@@ -285,7 +285,7 @@ export function AnalysisCoverage({
                     </span>
                     <button
                       type="button"
-                      className="min-h-11 px-3 text-brand"
+                      className="min-h-11 px-3 text-brand-text"
                       disabled={current === pages - 1}
                       onClick={() => setPage(current + 1)}
                     >
@@ -295,7 +295,7 @@ export function AnalysisCoverage({
                 )}
               </>
             ) : (
-              <p className="mt-4 text-sm text-slate-500">
+              <p className="mt-4 text-sm text-ink-3">
                 기록된 진단이 없습니다. 진단이 비어 있어도 분석 범위 밖의
                 코드까지 검사했다는 의미는 아닙니다.
               </p>

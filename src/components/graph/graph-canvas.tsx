@@ -59,7 +59,7 @@ export function CategoryBadges({
       {badges.map((b, i) => (
         <span
           key={i}
-          className={`rounded px-1 text-xs ${b.sink ? "bg-red-100 font-bold text-red-800" : "bg-blue-100 text-blue-800"}`}
+          className={`rounded px-1 text-xs ${b.sink ? "bg-red-100 font-bold text-sev-critical-fg" : "bg-blue-100 text-blue-800"}`}
         >
           {String(b.value)}
         </span>
@@ -98,12 +98,12 @@ function EntityNode({ data, selected }: NodeProps) {
           ))}
       </div>
       {n.metadata?.attribute_path != null && (
-        <div className="truncate text-xs text-slate-600">
+        <div className="truncate text-xs text-ink-2">
           속성 · {String(n.metadata.attribute_path)}
         </div>
       )}
       {Number(n.metadata?.attribute_count) > 1 && (
-        <div className="text-xs text-slate-600">
+        <div className="text-xs text-ink-2">
           흐름 속성 {String(n.metadata?.attribute_count)}개 · 상세에서 펼치기
         </div>
       )}
@@ -114,7 +114,7 @@ function EntityNode({ data, selected }: NodeProps) {
         <div className="text-xs font-mono">{String(n.metadata.rule)}</div>
       )}
       {n.file_path && (
-        <div className="mt-1 truncate text-xs text-slate-600">
+        <div className="mt-1 truncate text-xs text-ink-2">
           {n.file_path}
           {n.line_start != null ? `:${n.line_start}` : ""}
         </div>
@@ -126,7 +126,7 @@ function EntityNode({ data, selected }: NodeProps) {
 const nodeTypes = {
   entity: EntityNode,
   moduleGroup: ({ data }: NodeProps) => (
-    <div className="p-2 text-xs text-slate-600">{String(data.label)}</div>
+    <div className="p-2 text-xs text-ink-2">{String(data.label)}</div>
   ),
 };
 export function edgeStyle(e: VisualEdge) {
@@ -373,7 +373,7 @@ export function GraphCanvas({
         </button>
       </div>
       {prepared.missing > 0 && (
-        <p role="status" className="my-2 text-amber-700">
+        <p role="status" className="my-2 text-sev-medium-fg">
           응답에 상세가 없는 노드 {prepared.missing}개를 미해결 노드로
           표시했습니다. 연결선은 유지됩니다.
         </p>
@@ -391,7 +391,7 @@ export function GraphCanvas({
             </span>
           ))}
       </div>
-      <p className="mb-2 text-xs text-slate-600">
+      <p className="mb-2 text-xs text-ink-2">
         드래그로 이동 · 휠로 확대/축소 · 선택하면 상세 표시 · 전체 맞춤은 글자가
         작아질 수 있습니다.
         {shownNodes.length > 150 &&

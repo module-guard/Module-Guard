@@ -79,7 +79,7 @@ function Basics({ detail, reload }: { detail: Detail; reload: () => void }) {
             aria-describedby="settings-name-help"
             onChange={(e) => setName(e.target.value.toLowerCase())}
           />
-          <p id="settings-name-help" className="mt-1 text-xs text-slate-500">
+          <p id="settings-name-help" className="mt-1 text-xs text-ink-3">
             {renamed
               ? `주소가 /@${detail.owner}/${NAME.test(name) ? name : "…"}(으)로 바뀌고, 이전 주소는 더 이상 열리지 않습니다.`
               : "영문 소문자, 숫자, -, _ 만 쓸 수 있습니다."}
@@ -98,7 +98,7 @@ function Basics({ detail, reload }: { detail: Detail; reload: () => void }) {
           />
         </div>
         {error && (
-          <p role="alert" className="text-red-700">
+          <p role="alert" className="text-sev-critical-fg">
             {error}
           </p>
         )}
@@ -123,20 +123,20 @@ function VisibilitySetting({
   const next: Visibility = isPublic ? "PRIVATE" : "PUBLIC";
   return (
     <Section title="공개 여부">
-      <p className="mt-2 text-slate-600">
+      <p className="mt-2 text-ink-2">
         지금은 <strong>{isPublic ? "공개" : "비공개"}</strong>입니다.{" "}
         {isPublic
           ? "누구나 탐색에서 찾고 볼 수 있습니다."
           : "나만 볼 수 있고 탐색과 프로필에 나오지 않습니다."}
       </p>
       {isPublic && detail.fork_count > 0 && (
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-ink-3">
           비공개로 바꿔도 이미 가져간 {detail.fork_count}개의 사본은 그대로
           남습니다.
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-2 text-red-700">
+        <p role="alert" className="mt-2 text-sev-critical-fg">
           {error}
         </p>
       )}
@@ -178,8 +178,8 @@ function Delete({ detail }: { detail: Detail }) {
       aria-label="모듈 삭제"
       className="rounded-lg border border-red-200 bg-white p-5"
     >
-      <h2 className="text-base font-semibold text-red-800">모듈 삭제</h2>
-      <p className="mt-2 text-slate-600">
+      <h2 className="text-base font-semibold text-sev-critical-fg">모듈 삭제</h2>
+      <p className="mt-2 text-ink-2">
         모든 버전과 검사 결과, 별표가 함께 지워지며 되돌릴 수 없습니다. 다른
         사람이 가져간 사본은 그대로 남습니다.
       </p>
@@ -192,7 +192,7 @@ function Delete({ detail }: { detail: Detail }) {
         }}
       >
         <DialogTrigger asChild>
-          <Button type="button" variant="outline" className="mt-4 text-red-700">
+          <Button type="button" variant="outline" className="mt-4 text-sev-critical-fg">
             이 모듈 삭제
           </Button>
         </DialogTrigger>
@@ -200,7 +200,7 @@ function Delete({ detail }: { detail: Detail }) {
           <DialogTitle className="text-lg font-semibold">
             @{detail.owner}/{detail.name} 삭제
           </DialogTitle>
-          <DialogDescription className="mt-1 text-slate-600">
+          <DialogDescription className="mt-1 text-ink-2">
             되돌릴 수 없습니다. 계속하려면 모듈 이름{" "}
             <strong className="break-all text-ink">{detail.name}</strong>을(를)
             그대로 입력하세요.
@@ -240,7 +240,7 @@ function Delete({ detail }: { detail: Detail }) {
               />
             </div>
             {error && (
-              <p role="alert" className="text-red-700">
+              <p role="alert" className="text-sev-critical-fg">
                 {error}
               </p>
             )}

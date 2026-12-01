@@ -69,7 +69,7 @@ export function FindingsTab({
             <button
               key={value}
               aria-pressed={scope === value}
-              className={`rounded-full border px-3 py-1 text-xs ${scope === value ? "border-brand bg-[#eeebff] font-semibold text-brand" : "border-line bg-white text-slate-500"}`}
+              className={`rounded-full border px-3 py-1 text-xs ${scope === value ? "border-brand bg-[#eeebff] font-semibold text-brand-text" : "border-line bg-white text-ink-3"}`}
               onClick={() => {
                 setScope(value);
                 setOffset(0);
@@ -142,7 +142,7 @@ export function FindingsTab({
                   : "탐지된 항목이 없습니다."}
               </h2>
               {scanner === "correlation" && (
-                <p className="mt-3 text-slate-500">
+                <p className="mt-3 text-ink-3">
                   개별 Checkov 또는 Source Trust 탐지가 존재하더라도 실제 데이터
                   흐름이나 dependency 근거가 없으면 상관 위험으로 생성하지
                   않습니다.
@@ -188,7 +188,7 @@ function CorrelationDetail({
       aria-label="상관 분석 근거"
       className="my-6 rounded-xl border-2 border-violet-200 bg-violet-50 p-5"
     >
-      <button className="float-right text-brand" onClick={close}>
+      <button className="float-right text-brand-text" onClick={close}>
         닫기
       </button>
       <h2>상관 분석 근거 · 영향 경로</h2>
@@ -380,7 +380,7 @@ export function TraceForm({ id }: { id: string }) {
         </button>
       </form>
       {error && (
-        <p role="alert" className="mt-3 text-red-700">
+        <p role="alert" className="mt-3 text-sev-critical-fg">
           {error}
         </p>
       )}
@@ -442,7 +442,7 @@ export function FlowsTab({
       {partial && (
         <p
           role="status"
-          className="my-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900"
+          className="my-4 rounded-lg border border-amber-200 bg-sev-medium-bg p-3 text-sev-medium-fg"
         >
           부분 분석 결과입니다. 그래프는 분석 엔진이 반환한 흐름만 표시하며,
           분석되지 않은 동적 흐름은 포함하지 않습니다. 요약의 진단에서 분석
@@ -564,7 +564,7 @@ export function FlowsTab({
                   목록 보기
                 </label>
                 {(!all || list) && (
-                  <p className="my-2 text-xs text-slate-500">
+                  <p className="my-2 text-xs text-ink-3">
                     다른 페이지의 연결은 이 그래프에 포함되지 않습니다. 노드를
                     선택하고 인접 흐름을 열면 해당 주소의 연결을 확인할 수
                     있습니다.
@@ -584,14 +584,14 @@ export function FlowsTab({
                       className="my-3 rounded border border-line p-3"
                     >
                       <button
-                        className="break-all text-left font-mono text-brand"
+                        className="break-all text-left font-mono text-brand-text"
                         onClick={() => setEntity(e.source)}
                       >
                         {e.source}
                       </button>
-                      <p className="my-2 text-xs text-slate-400">↓ {e.type}</p>
+                      <p className="my-2 text-xs text-ink-3">↓ {e.type}</p>
                       <button
-                        className="break-all text-left font-mono text-brand"
+                        className="break-all text-left font-mono text-brand-text"
                         onClick={() => setEntity(e.target)}
                       >
                         {e.target}

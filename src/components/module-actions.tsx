@@ -115,7 +115,7 @@ export function ForkButton({ detail }: { detail: Detail }) {
         <DialogTitle className="text-lg font-semibold">
           내 저장소로 가져오기
         </DialogTitle>
-        <DialogDescription className="mt-1 text-slate-600">
+        <DialogDescription className="mt-1 text-ink-2">
           @{detail.owner}/{detail.name} {detail.latest_version}을 @{user.login}{" "}
           아래로 가져옵니다. 파일은 그대로이고 검사 결과도 함께 옵니다.
         </DialogDescription>
@@ -136,7 +136,7 @@ export function ForkButton({ detail }: { detail: Detail }) {
                 version={version.version}
                 scannedAt={scan.finished_at || scan.created_at}
               />
-              <p className="mt-3 text-xs text-slate-600">
+              <p className="mt-3 text-xs text-ink-2">
                 탐지 {scan.summary.total}건 · Critical {scan.summary.critical} ·
                 High {scan.summary.high} · Medium {scan.summary.medium}
                 {scan.scope_summary?.example?.total
@@ -145,9 +145,9 @@ export function ForkButton({ detail }: { detail: Detail }) {
               </p>
             </>
           ) : (
-            <p className="text-xs text-slate-600">검사 결과가 없습니다.</p>
+            <p className="text-xs text-ink-2">검사 결과가 없습니다.</p>
           )}
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-ink-2">
             라이선스: {version?.license || "표시 없음"}
           </p>
         </section>
@@ -209,7 +209,7 @@ export function ForkButton({ detail }: { detail: Detail }) {
             </div>
           </fieldset>
           {error && (
-            <p role="alert" className="text-red-700">
+            <p role="alert" className="text-sev-critical-fg">
               {error}
             </p>
           )}

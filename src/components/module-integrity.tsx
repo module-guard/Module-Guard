@@ -67,7 +67,7 @@ export function IntegritySummary({ info }: { info?: Info }) {
               {value && (
                 <button
                   type="button"
-                  className="ml-2 text-brand"
+                  className="ml-2 text-brand-text"
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(value);
@@ -143,7 +143,7 @@ export function ModuleIntegrity({
         <button
           type="button"
           disabled={busy}
-          className="text-brand disabled:opacity-50"
+          className="text-brand-text disabled:opacity-50"
           onClick={async () => {
             setBusy(true);
             setMessage("");
@@ -166,7 +166,7 @@ export function ModuleIntegrity({
         </button>
         <button
           type="button"
-          className="text-brand"
+          className="text-brand-text"
           onClick={async () => {
             try {
               setFiles(

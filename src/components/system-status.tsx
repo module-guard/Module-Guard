@@ -11,7 +11,7 @@ export function SystemStatus() {
     <Panel title="시스템 상태">
       <button
         onClick={r.retry}
-        className="mb-4 rounded border border-line px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50"
+        className="mb-4 rounded border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-canvas"
       >
         다시 확인
       </button>
