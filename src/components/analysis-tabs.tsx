@@ -16,11 +16,26 @@ import { StatTile } from "./ui/card";
 import { Panel, State, Badge, Pager, FindingView, type Finding } from "./live-shared";
 import { Heatmap, Notice } from "./scan-visuals";
 import { Segmented } from "./ui/segmented";
-import { EmptyState } from "./ui/states";
+import { EmptyState, Skeleton } from "./ui/states";
 type Severity = components["schemas"]["Severity"];
 const path = (id: string) => ({ scan_id: id });
 const heatCap = 500;
 /** 히트맵은 모든 페이지를 모아 규칙 × 파일로 센다. API는 페이지당 50건이라 반복 호출하며, 상한이 있다. */
+/** 디자인 gjOYt "차트 상태 — 로딩": 제목 + 골격 카드. 완료되면 같은 자리를 실제 차트가 채운다. */
+function ChartLoading() {
+  return (
+    <section role="status" aria-busy="true" aria-label="차트 로딩" className="my-4 rounded-r10 border border-line bg-surface p-4">
+      <p className="text-16 font-semibold">불러오는 중…</p>
+      <p className="text-13 text-ink-3">차트 로딩</p>
+      <div className="mt-4 space-y-2 rounded-r10 border border-line p-3">
+        <Skeleton className="h-3 w-1/3" />
+        <Skeleton className="h-3 w-full" />
+        <Skeleton className="h-3 w-2/3" />
+      </div>
+    </section>
+  );
+}
+
 function FindingHeat({ id, scanner, scope, severity, ruleId, resourceType, onPick }: { id: string; scanner: "checkov" | "source_trust"; scope: "MODULE" | "EXAMPLE"; severity?: Severity; ruleId: string; resourceType: string; onPick: (rule: string) => void }) {
   const [table, setTable] = useState(false);
   const r = useApi(
@@ -40,7 +55,7 @@ function FindingHeat({ id, scanner, scope, severity, ruleId, resourceType, onPic
     },
     `heat:${id}:${scanner}:${scope}:${severity}:${ruleId}:${resourceType}`,
   );
-  if (!r.data) return r.error ? <State {...r} /> : <p className="my-4 text-13 text-ink-3">히트맵을 만드는 중…</p>;
+  if (!r.data) return r.error ? <State {...r} /> : <ChartLoading />;
   const { all, complete } = r.data;
   if (!all.length) return null;
   const file = (f: Finding) => (f.file_path || "(파일 없음)").split("/").pop()!;

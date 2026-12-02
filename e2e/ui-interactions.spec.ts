@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { makeZip } from "./zip";
+import { evidence } from "./helpers/evidence";
 
 // pen.dev 디자인 적용(#65)의 인터랙션 회귀. 실제 격리 DB·API 와 실제 업로드·검사를 쓴다.
 const MAIN = [
@@ -30,7 +31,17 @@ async function publish(page: Page) {
 test("scan detail: heatmap cell filters the rule list, Sankey node filters flows, table views exist", async ({ page }) => {
   test.setTimeout(300000);
   await publish(page);
+  // 차트 로딩 상태(디자인 gjOYt): 응답을 잠시 늦춰 골격 카드가 보이고, 끝나면 같은 자리에 실제 히트맵이 나타난다.
+  await page.route("**/api/scans/*/findings*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
   await page.getByRole("button", { name: /^보안 설정/ }).click();
+  const loading = page.getByRole("status", { name: "차트 로딩" });
+  await expect(loading).toBeVisible();
+  await evidence(page, "gjOYt-chart-loading");
+  await page.unroute("**/api/scans/*/findings*");
+  await expect(loading).toBeHidden({ timeout: 30000 });
   const heat = page.getByRole("region", { name: "규칙 × 파일 히트맵" });
   await expect(heat).toBeVisible();
   const cell = heat.getByRole("button", { name: /^CKV_AWS_\d+ main\.tf [1-9]/ }).first();
