@@ -3,7 +3,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from app.api.dependencies import Limit, Offset, SessionDep
+from app.api.dependencies import Limit, Offset, SessionDep, limit_source_reads
+from app.auth.dependencies import OptionalUser
 from app.auth.visibility import require_visible_scan
 from app.models.enums import Severity
 from app.repositories.finding_repository import FindingRepository
@@ -59,6 +60,7 @@ def source_excerpt(
     request: Request,
     response: Response,
     session: SessionDep,
+    user: OptionalUser,
     file: str | None = Query(default=None, max_length=4096),
     line: int | None = Query(default=None, ge=1, le=10_000_000),
     end_line: int | None = Query(default=None, ge=1, le=10_000_000),
@@ -70,6 +72,7 @@ def source_excerpt(
     Never returns generated or example code: if the source is not available the reason says why.
     """
     response.headers["Cache-Control"] = "no-store"
+    limit_source_reads(request, user)
     ScanRepository(session).get(scan_id)
     return SourceExcerptService(session, request.app.state.scan_service.snapshot_store).excerpt(
         scan_id, file, line, end_line, address, context

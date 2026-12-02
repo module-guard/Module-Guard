@@ -209,3 +209,17 @@ def test_the_excerpt_matches_the_downloadable_file_exactly(stack, sessions, sett
         stored = archive.extractfile("main.tf").read().decode().splitlines()
     body = excerpt(client, scan, file="main.tf", line=1, end_line=7, context=0)
     assert [row["text"] for row in body["lines"]] == stored
+
+
+def test_the_excerpt_endpoint_is_rate_limited_per_caller(stack, sessions):
+    client = stack(usage_previews_per_hour=3)
+    sign_in(client, sessions, "alice", 1)
+    created, _ = publish(client, "vpc", entries=ENTRIES)
+    scan = created["scan_id"]
+    codes = [
+        client.get(
+            f"/api/scans/{scan}/source-excerpt", params={"file": "main.tf", "line": 1}
+        ).status_code
+        for _ in range(5)
+    ]
+    assert codes == [200, 200, 200, 429, 429]

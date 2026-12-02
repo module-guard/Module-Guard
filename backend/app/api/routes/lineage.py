@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Query, Request, Response
 
-from app.api.dependencies import Limit, Offset
+from app.api.dependencies import Limit, Offset, limit_source_reads
 from app.auth.dependencies import OptionalUser
 from app.schemas.lineage import LineageDiff, LineageGraph, LineageNode
 from app.schemas.lineage_content import LineageContentDiff
@@ -83,6 +83,7 @@ def lineage_diff_content(
     not available the reason is returned and no content is generated.
     """
     response.headers["Cache-Control"] = "no-store"
+    limit_source_reads(request, user)
     service = LineageContentDiffService(
         request.app.state.session_factory, request.app.state.scan_service.snapshot_store
     )

@@ -161,3 +161,14 @@ def test_private_repositories_stay_private(stack, sessions):
     assert client.get(BASE + "/diff/content", params={"path": "main.tf"}).status_code == 404
     sign_in(client, sessions, "mallory", 2)
     assert client.get(BASE + "/diff/content", params={"path": "main.tf"}).status_code == 404
+
+
+def test_the_content_diff_is_rate_limited_per_caller(stack, sessions):
+    client = stack(usage_previews_per_hour=2)
+    sign_in(client, sessions, "alice", 1)
+    publish(client, "demo", V1)
+    new_version(client, V2)
+    codes = [
+        client.get(BASE + "/diff/content", params={"path": "main.tf"}).status_code for _ in range(4)
+    ]
+    assert codes == [200, 200, 429, 429]
