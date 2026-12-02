@@ -96,28 +96,24 @@ function NeighborhoodControls({
   return (
     <>
       <div
-        className="my-3 flex gap-2"
+        className="my-3 inline-flex gap-1 rounded-r6 bg-line p-1"
         role="group"
         aria-label="의존성 표시 범위"
       >
-        <button
-          className="rounded border px-3 py-2"
-          aria-pressed={scope === "near"}
-          onClick={() => setScope("near")}
-        >
-          주변 탐색
-        </button>
-        <button
-          className="rounded border px-3 py-2"
-          aria-pressed={scope === "all"}
-          onClick={() => setScope("all")}
-        >
-          전체 그래프 (고립 노드 포함)
-        </button>
+        {([["near", "주변 탐색"], ["all", "전체 그래프 (고립 노드 포함)"]] as const).map(([k, label]) => (
+          <button
+            key={k}
+            className={`h-ctl-sm whitespace-nowrap rounded-r6 px-3 text-13 ${scope === k ? "bg-surface font-semibold text-brand-text shadow-sm" : "text-ink-2"}`}
+            aria-pressed={scope === k}
+            onClick={() => setScope(k)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
       {scope === "near" && (
         <form
-          className="flex flex-wrap gap-3"
+          className="flex flex-wrap items-end gap-3 text-13 text-ink-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (graph.nodes.some((n) => n.address === search))
@@ -127,7 +123,7 @@ function NeighborhoodControls({
           <label>
             중심 주소
             <input
-              className="input"
+              className="h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14 text-ink focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
               aria-label="중심 주소"
               list={`addresses-${id}`}
               value={search}
@@ -143,11 +139,11 @@ function NeighborhoodControls({
               ))}
             </datalist>
           </label>
-          <button type="submit">중심 변경</button>
+          <button type="submit" className="h-ctl-md rounded-r6 bg-brand px-4 text-14 font-semibold text-white hover:bg-brand-strong">중심 변경</button>
           <label>
             깊이
             <select
-              className="input"
+              className="h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14 text-ink focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
               aria-label="그래프 깊이"
               value={depth}
               onChange={(e) => setDepth(Number(e.target.value))}
@@ -160,7 +156,7 @@ function NeighborhoodControls({
           <label>
             방향
             <select
-              className="input"
+              className="h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14 text-ink focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
               aria-label="그래프 방향"
               value={direction}
               onChange={(e) => setDirection(e.target.value as Direction)}
@@ -172,11 +168,13 @@ function NeighborhoodControls({
           </label>
         </form>
       )}
-      <fieldset className="my-3 flex flex-wrap gap-3">
-        <legend>연결선 타입</legend>
+      <fieldset className="my-3 flex flex-wrap items-center gap-2">
+        <legend className="sr-only">연결선 타입</legend>
+        <span aria-hidden className="text-13 text-ink-3">연결 타입</span>
         {types.map((t) => (
-          <label key={t} className="text-xs">
+          <label key={t} className={`relative inline-flex h-ctl-sm cursor-pointer items-center rounded-full border px-3 font-mono text-12 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${selected.includes(t) ? "border-brand bg-brand-soft font-semibold text-brand-text" : "border-line-strong bg-surface text-ink-2"}`}>
             <input
+              className="absolute inset-0 cursor-pointer opacity-0"
               type="checkbox"
               checked={selected.includes(t)}
               onChange={(e) =>
@@ -191,10 +189,10 @@ function NeighborhoodControls({
           </label>
         ))}
       </fieldset>
-      <p className="my-2 text-xs text-slate-500">
+      <p className="my-2 text-13 text-ink-3">
         선언 → 의존 대상 · 노드를 더블클릭하여 중심 변경
       </p>
-      <p className="my-2 text-sm">
+      <p className="my-2 text-14">
         전체 {graph.nodes.length}개 노드 / {graph.edges.length}개 연결 ·{" "}
         {scope === "all"
           ? "모든 노드와 선택한 타입의 연결 표시"

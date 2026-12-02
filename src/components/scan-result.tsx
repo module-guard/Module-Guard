@@ -1,10 +1,12 @@
 "use client";
+import { Stepper } from "./ui/stepper";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, Copy } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, FlaskConical, ListChecks, Repeat, Route } from "lucide-react";
 import { explainScanError } from "@/api/errors";
 import { api, unwrap } from "@/api/client";
 import { useApi } from "@/api/hooks";
+import { useAuth } from "./auth";
 import { DynamicDemo } from "./dynamic-demo";
 import { RiskPaths } from "./risk-paths";
 import { ReuseEvidence } from "./reuse-evidence";
@@ -22,7 +24,13 @@ import {
   Time,
   type Scan,
 } from "./live-shared";
-import { FindingsTab, DependenciesTab, FlowsTab } from "./analysis-tabs";
+import { StatTile } from "./ui/card";
+import { Notice } from "./scan-visuals";
+import { Term } from "./ui/term";
+import { Accordion } from "./ui/accordion";
+import { buttonVariants } from "./ui/button";
+import { Pipeline, pipelineSentence, SummaryOverview } from "./scan-summary";
+import { FindingsTab, DependenciesTab, FlowsTab, SupplyOverview } from "./analysis-tabs";
 import {
   AnalysisCoverage,
   analysisIncomplete,
@@ -43,7 +51,7 @@ function CopyId({ id }: { id: string }) {
       type="button"
       title={id}
       aria-label="검사 ID 복사"
-      className="flex items-center gap-1 text-xs text-slate-400 hover:text-navy"
+      className="flex items-center gap-1 text-13 text-ink-3 hover:text-navy"
       onClick={async () => {
         await navigator.clipboard.writeText(id);
         setCopied(true);
@@ -56,6 +64,7 @@ function CopyId({ id }: { id: string }) {
   );
 }
 export function ScanResult({ id }: { id: string }) {
+  const { user } = useAuth();
   const [tab, setTab] = useState(0);
   const [riskOpen, setRiskOpen] = useState(false);
   const [dynamicOpen, setDynamicOpen] = useState(false);
@@ -85,37 +94,59 @@ export function ScanResult({ id }: { id: string }) {
   const s = r.data;
   return (
     <div className="page-enter">
-      <h1>{s.module.name}</h1>
       {s.repository && (
-        <p className="mt-2 text-slate-600">
-          <Link
-            className="font-semibold text-brand"
-            href={`/@${s.repository.owner}/${s.repository.name}`}
-          >
-            @{s.repository.owner}/{s.repository.name}
-          </Link>{" "}
-          {s.repository.version} ·{" "}
-          {s.repository.visibility === "PRIVATE" ? "비공개" : "공개"}
-          {s.status === "COMPLETED"
-            ? "로 등록됨"
-            : s.status === "FAILED"
-              ? " · 검사에 실패해 등록되지 않았습니다"
-              : " · 검사가 끝나면 등록됩니다"}
-        </p>
+        <nav aria-label="경로" className="mb-4 flex flex-wrap items-center gap-2 text-13 text-ink-3 max-sm:hidden">
+          <Link href={`/@${s.repository.owner}/${s.repository.name}`} className="hover:text-navy">모듈 {s.repository.name}</Link>
+          <ChevronRight size={14} aria-hidden />
+          <span>{s.repository.version}</span>
+          <ChevronRight size={14} aria-hidden />
+          <span aria-current="page" className="font-semibold text-ink">검사 상세</span>
+        </nav>
       )}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* 화면 제목은 디자인대로 "검사 상세". 어느 모듈인지는 제목의 접근 가능한 이름과 아래 줄에 둔다. */}
+            <h1 className="text-32 font-bold">검사 상세<span className="sr-only"> — {s.module.name}</span></h1>
+            <Badge value={s.status} />
+            {s.partial_result && <Badge value="PARTIAL" />}
+          </div>
+          {s.repository && (
+            <p className="mt-2 text-14 text-ink-2">
+              <strong className="mr-2 text-ink">{s.module.name}</strong>
+              <Link
+                className="font-semibold text-brand-text hover:underline"
+                href={`/@${s.repository.owner}/${s.repository.name}`}
+              >
+                @{s.repository.owner}/{s.repository.name}
+              </Link>{" "}
+              {s.repository.version} ·{" "}
+              {s.repository.visibility === "PRIVATE" ? "비공개" : "공개"}
+              {s.status === "COMPLETED"
+                ? "로 등록됨"
+                : s.status === "FAILED"
+                  ? " · 검사에 실패해 등록되지 않았습니다"
+                  : " · 검사가 끝나면 등록됩니다"}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <CopyId id={s.id} />
+          {s.status === "FAILED" && !s.retried_by && s.repository && user?.login.toLowerCase() === s.repository.owner.toLowerCase() && s.integrity?.integrity_status !== "MISMATCH" && (
+            <a href="#scan-retry" className={buttonVariants()}>이 소스로 다시 시도</a>
+          )}
+        </div>
+      </div>
       <DemoLabel demo={s.module.is_demo} />
       <div className="my-4 flex flex-wrap items-center gap-2">
-        <Badge value={s.status} />
-        {s.partial_result && <Badge value="PARTIAL" />}
-        <CopyId id={s.id} />
         <AttemptLinks scan={s} />
       </div>
       {r.error && <State error={r.error} retry={r.retry} />}
       <Progress scan={s} />
-      <IntegritySummary info={s.integrity} />
+      <IntegritySummary info={s.integrity} compact />
       {s.error_message && (
         <Panel>
-          <p role="alert" className="text-red-700">
+          <p role="alert" className="text-sev-critical-fg">
             {explainScanError(s.error_message)}
           </p>
           <p className="mt-2">
@@ -123,9 +154,9 @@ export function ScanResult({ id }: { id: string }) {
           </p>
         </Panel>
       )}
-      <ScanRetry scan={s} />
+      <div id="scan-retry"><ScanRetry scan={s} /></div>
       <nav
-        className="my-5 flex gap-5 overflow-x-auto border-b border-line"
+        className="my-5 flex gap-1 overflow-x-auto border-b border-line"
         aria-label="검사 결과 탭"
       >
         {tabs.map((t, i) => {
@@ -137,13 +168,13 @@ export function ScanResult({ id }: { id: string }) {
           return (
             <button
               key={t.name}
-              className={`whitespace-nowrap border-b-2 px-1 py-3 ${tab === i ? "border-brand font-semibold text-brand" : "border-transparent text-slate-500"}`}
+              className={`whitespace-nowrap border-b-2 px-3 py-3 text-14 ${tab === i ? "border-brand font-semibold text-brand-text" : "border-transparent text-ink-3 hover:text-navy"}`}
               onClick={() => setTab(i)}
               aria-pressed={tab === i}
             >
               {t.name}
               {count != null && (
-                <span className="ml-1.5 text-xs font-normal tabular-nums text-slate-400">
+                <span className="ml-1.5 text-13 font-normal tabular-nums text-ink-3">
                   {count}
                 </span>
               )}
@@ -154,12 +185,12 @@ export function ScanResult({ id }: { id: string }) {
       {tab > 0 && ["COMPLETED", "FAILED"].includes(s.status) && (
         <aside
           aria-label="분석 범위 안내"
-          className={`my-4 rounded-lg border border-line p-4 ${analysisIncomplete(s) ? "text-amber-800" : "text-slate-600"}`}
+          className={`my-4 rounded-r10 p-4 text-14 ${analysisIncomplete(s) ? "bg-sev-medium-bg text-sev-medium-fg" : "bg-sev-info-bg text-sev-info-fg"}`}
         >
           <p>{coverageNotice(s)}</p>
           <button
             type="button"
-            className="mt-1 min-h-11 text-brand underline"
+            className="mt-1 min-h-11 font-semibold underline"
             onClick={() => {
               coverageFocusRequested.current = true;
               setTab(0);
@@ -172,6 +203,7 @@ export function ScanResult({ id }: { id: string }) {
       )}
       {tab === 0 ? (
         <>
+          <SummaryOverview scan={s} onOpenTab={setTab} />
           <AnalysisCoverage
             key={s.id}
             scan={s}
@@ -179,35 +211,34 @@ export function ScanResult({ id }: { id: string }) {
             onOpenChange={setCoverageOpen}
             summaryRef={coverageSummary}
           />
-          <ScanProvenance key={s.id} scan={s} />
+          <ScanProvenance key={`provenance:${s.id}`} scan={s} />
+          {/* 디자인 o5AInx: 보조 근거는 접힘 행으로 모은다(펼치면 같은 내용) */}
           {s.repository && (
-            <VerificationTimeline
-              owner={s.repository.owner}
-              name={s.repository.name}
-              version={s.repository.version ?? ""}
-            />
+            <Accordion icon={<ListChecks size={16} aria-hidden />} title="검증 타임라인">
+              <div className="[&>section]:my-0 [&>section]:border-0 [&>section]:p-0 [&>section>h2]:sr-only [&>section]:pt-3">
+                <VerificationTimeline owner={s.repository.owner} name={s.repository.name} version={s.repository.version ?? ""} />
+              </div>
+            </Accordion>
           )}
           {s.repository && (
-            <ReuseEvidence
-              owner={s.repository.owner}
-              name={s.repository.name}
-              version={s.repository.version ?? ""}
-            />
+            <div className="mt-3">
+              <Accordion icon={<Repeat size={16} aria-hidden />} title="검사 재사용 근거">
+                <div className="[&>section]:my-0 [&>section]:border-0 [&>section]:p-0 [&>section]:pt-3">
+                  <ReuseEvidence owner={s.repository.owner} name={s.repository.name} version={s.repository.version ?? ""} />
+                </div>
+              </Accordion>
+            </div>
           )}
-          <details
-            className="my-6 rounded border p-4"
-            onToggle={(e) => setRiskOpen(e.currentTarget.open)}
-          >
-            <summary>정적 위험 경로·코드 근거 열기</summary>
-            {riskOpen && <RiskPaths id={s.id} />}
-          </details>
-          <details
-            className="my-6 rounded border p-4"
-            onToggle={(e) => setDynamicOpen(e.currentTarget.open)}
-          >
-            <summary>동적 분석 비실행 데모 열기</summary>
-            {dynamicOpen && <DynamicDemo />}
-          </details>
+          <div className="mt-3">
+            <Accordion icon={<Route size={16} aria-hidden />} title="위험 경로·코드 근거" onToggle={setRiskOpen}>
+              {riskOpen && <RiskPaths id={s.id} />}
+            </Accordion>
+          </div>
+          <div className="mt-3">
+            <Accordion icon={<FlaskConical size={16} aria-hidden />} title="동적 분석·비실행 데모" onToggle={setDynamicOpen}>
+              {dynamicOpen && <DynamicDemo />}
+            </Accordion>
+          </div>
           <Summary scan={s} />
         </>
       ) : !["COMPLETED", "FAILED"].includes(s.status) ? (
@@ -220,12 +251,15 @@ export function ScanResult({ id }: { id: string }) {
           examples={s.scope_summary?.example_by_scanner?.checkov ?? 0}
         />
       ) : tab === 2 ? (
-        <FindingsTab
-          key="source_trust"
-          id={id}
-          scanner="source_trust"
-          examples={s.scope_summary?.example_by_scanner?.source_trust ?? 0}
-        />
+        <>
+          <SupplyOverview id={id} />
+          <FindingsTab
+            key="source_trust"
+            id={id}
+            scanner="source_trust"
+            examples={s.scope_summary?.example_by_scanner?.source_trust ?? 0}
+          />
+        </>
       ) : tab === 3 ? (
         <DependenciesTab id={id} />
       ) : tab === 4 ? (
@@ -234,66 +268,45 @@ export function ScanResult({ id }: { id: string }) {
           partial={s.analysis?.stages?.data_flow?.status === "PARTIAL"}
         />
       ) : (
-        <FindingsTab key="correlation" id={id} scanner="correlation" />
+        <>
+          <Notice title="정적 추론입니다 — 실제 실행·통신을 관측한 결과가 아닙니다">
+            <Term k="상관 위험">상관 위험</Term>이란? 개별 탐지가 있어도 실제 데이터 흐름이나 의존 근거가 없으면 상관 위험으로 만들지 않습니다. 민감값 내용은 표시하지 않습니다.
+          </Notice>
+          {s.analysis?.correlation && (
+            <div className="my-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <StatTile label="상관 위험" value={s.analysis.correlation.findings} sub={`Critical ${s.analysis.correlation.critical} · High ${s.analysis.correlation.high}`} />
+              <StatTile label="평가한 규칙" value={s.analysis.correlation.rules_evaluated} sub="평가한 규칙 수" />
+              <StatTile label="평가한 경로" value={s.analysis.correlation.paths_evaluated} sub="평가한 경로 수" />
+              <StatTile label="억제됨" value={s.analysis.correlation.suppressed} sub="억제된 탐지 · 숨기지 않고 집계" />
+            </div>
+          )}
+          <FindingsTab key="correlation" id={id} scanner="correlation" />
+        </>
       )}
     </div>
   );
 }
-const stageNames = [
-  ["collect", "소스 수집"],
-  ["checkov", "Checkov 보안 검사"],
-  ["parse", "Terraform 코드 분석"],
-  ["graph", "의존성 그래프"],
-  ["source_trust", "공급망 신뢰"],
-  ["data_flow", "데이터 흐름"],
-  ["correlation", "상관 위험"],
-  ["persistence", "결과 저장"],
-];
-function stageStatus(s: Scan, key: string) {
-  if (s.failed_stage === key) return "FAILED";
-  if (key !== "collect") return s.analysis?.stages?.[key]?.status || "PENDING";
-  // 업로드한 모듈은 commit이 없다. 분석이 시작됐으면 수집은 끝난 것이다.
-  if (s.commit_hash || s.analysis) return "COMPLETED";
-  if (s.status === "COLLECTING") return "RUNNING";
-  return s.status === "FAILED" ? "FAILED" : "PENDING";
-}
 function Progress({ scan: s }: { scan: Scan }) {
-  const stages = stageNames.map(([key, label]) => ({
-    key,
-    label,
-    status: stageStatus(s, key),
-  }));
-  const grid = (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {stages.map(({ key, label, status }) => (
-        <div key={key} className="rounded-lg border border-line bg-white p-3">
-          <p className="mb-2 text-xs">{label}</p>
-          <Badge value={status} />
-        </div>
-      ))}
-    </div>
-  );
-  // 진행 중일 때만 크게 보여 주고, 끝난 뒤에는 한 줄로 접는다.
-  if (!["COMPLETED", "FAILED"].includes(s.status))
-    return <Panel title="분석 진행">{grid}</Panel>;
-  const count = (status: string) =>
-    stages.filter((x) => x.status === status).length;
-  const line = [
-    `${stages.length}단계 중 ${count("COMPLETED")}단계 완료`,
-    count("PARTIAL") && `${count("PARTIAL")}단계 부분 분석`,
-    count("FAILED") && `${count("FAILED")}단계 실패`,
-    count("SKIPPED") && `${count("SKIPPED")}단계 건너뜀`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  // 진행 중일 때만 보여 준다. 끝난 뒤에는 요약 탭의 파이프라인이 대신한다.
+  if (["COMPLETED", "FAILED"].includes(s.status)) return null;
   return (
-    <details className="group my-4">
-      <summary className="flex cursor-pointer list-none items-center gap-1 text-slate-500 hover:text-navy">
-        {line}
-        <ChevronDown size={15} className="transition group-open:rotate-180" />
-      </summary>
-      <div className="mt-3">{grid}</div>
-    </details>
+    <section aria-label="분석 진행" className="my-4 space-y-3 rounded-r10 border border-line bg-surface p-4">
+      {/* 디자인 W33q56: 올리기 4단계(검사)를 이 진행 화면에서 이어서 보여 준다 */}
+      <Stepper
+        steps={[
+          { title: "소스 선택", desc: "정할 곳을 고릅니다" },
+          { title: "확인", desc: "파일·비밀값 검사" },
+          { title: "설정", desc: "이름·공개 여부" },
+          { title: "검사", desc: "정적 분석" },
+        ]}
+        current={4}
+      />
+      <div>
+        <h2 className="text-16 font-semibold">분석 진행 · {pipelineSentence(s)}</h2>
+        <p className="mt-1 text-13 text-ink-3">8단계 파이프라인 (Terraform은 실행하지 않습니다)</p>
+      </div>
+      <Pipeline scan={s} onOpenTab={() => undefined} />
+    </section>
   );
 }
 const stageWords: Record<string, string> = {
@@ -319,20 +332,10 @@ function Summary({ scan: s }: { scan: Scan }) {
   }).filter(([, v]) => v != null);
   return (
     <>
-      <section className="max-w-2xl">
-        <h2 className="mb-4">
-          위험도 분포{" "}
-          <span className="ml-1 font-normal tabular-nums text-slate-400">
-            탐지 {s.summary.total}
-          </span>
-        </h2>
-        <SeverityBars summary={s.summary} />
-        <ExampleNote summary={s.scope_summary} />
-      </section>
       <dl className="mt-8 flex flex-wrap gap-x-12 gap-y-4">
         {s.duration_ms != null && (
           <div>
-            <dt className="text-xs text-slate-400">소요 시간</dt>
+            <dt className="text-13 text-ink-3">소요 시간</dt>
             <dd className="mt-1 tabular-nums">
               {(s.duration_ms / 1000).toFixed(1)}초
             </dd>
@@ -340,21 +343,21 @@ function Summary({ scan: s }: { scan: Scan }) {
         )}
         {s.commit_hash && (
           <div>
-            <dt className="text-xs text-slate-400">Commit</dt>
+            <dt className="text-13 text-ink-3">Commit</dt>
             <dd className="mt-1 font-mono" title={s.commit_hash}>
               {s.commit_hash.slice(0, 12)}
             </dd>
           </div>
         )}
         <div>
-          <dt className="text-xs text-slate-400">검사 시각</dt>
+          <dt className="text-13 text-ink-3">검사 시각</dt>
           <dd className="mt-1">
             <Time value={s.started_at || s.created_at} />
           </dd>
         </div>
       </dl>
       {s.warnings.length > 0 && (
-        <ul className="mt-6 space-y-1 text-xs text-amber-800">
+        <ul className="mt-6 space-y-1 text-xs text-sev-medium-fg">
           {s.warnings.map((w, i) => (
             <li key={i}>{explainWarning(w)}</li>
           ))}
@@ -362,7 +365,7 @@ function Summary({ scan: s }: { scan: Scan }) {
       )}
       {internals.length > 0 && (
         <details className="group mt-6">
-          <summary className="flex cursor-pointer list-none items-center gap-1 text-slate-500 hover:text-navy">
+          <summary className="flex cursor-pointer list-none items-center gap-1 text-ink-3 hover:text-navy">
             상세 정보
             <ChevronDown
               size={15}
@@ -372,7 +375,7 @@ function Summary({ scan: s }: { scan: Scan }) {
           <dl className="mt-3 flex flex-wrap gap-x-12 gap-y-4">
             {internals.map(([k, v]) => (
               <div key={k}>
-                <dt className="text-xs text-slate-400">{k}</dt>
+                <dt className="text-13 text-ink-3">{k}</dt>
                 <dd className="mt-1 tabular-nums">{v}</dd>
               </div>
             ))}

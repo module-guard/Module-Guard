@@ -81,7 +81,7 @@ test("module page: README, interface, security badge, versions and a new version
     "@dev-user / page-module",
   );
   await expect(page.getByText("Module page e2e")).toBeVisible();
-  await expect(page.getByText("주요 위험 없음").first()).toBeVisible();
+  await expect(page.getByText("Critical·High 없음").first()).toBeVisible();
   await expect(page.getByText(/검사: v1 ·/).first()).toBeVisible();
   await expect(page.getByText("Apache-2.0")).toBeVisible();
 
@@ -111,20 +111,23 @@ test("module page: README, interface, security badge, versions and a new version
   await expect(readme).toContainText("click me");
   await shot(page, "25-module-overview");
 
+  await page.getByRole("navigation", { name: "모듈 탭" }).getByRole("link", { name: "사용하기" }).click();
   await page.getByRole("link", { name: "입력·출력" }).click();
-  await expect(page).toHaveURL(/tab=interface/);
+  await expect(page).toHaveURL(/tab=use&view=io/);
   const name = page.getByRole("row").filter({ hasText: "Module name" });
   await expect(name).toContainText("필수");
   await expect(name).toContainText("string");
   await expect(
     page.getByRole("row").filter({ hasText: "enabled" }),
   ).toContainText("true");
+  // 입력·출력은 한 화면의 두 탭이다(pen.dev 디자인). 출력은 "출력" 탭에서 본다.
+  await page.getByRole("button", { name: /^출력/ }).click();
   await expect(
     page.getByRole("row").filter({ hasText: "The id" }),
   ).toBeVisible();
   await shot(page, "26-module-interface");
 
-  await page.getByRole("link", { name: "보안", exact: true }).click();
+  await page.getByRole("link", { name: /^보안\s*\d*$/ }).click();
   await expect(
     page.getByRole("heading", { name: /위험도 분포/ }),
   ).toBeVisible();

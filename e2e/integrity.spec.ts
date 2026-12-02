@@ -35,6 +35,7 @@ async function publishPrepared(page: Page, name: string, checkTrust = false) {
     expect(scan.status).toBe("COMPLETED");
     expect(scan.analysis.stages.checkov.status).toBe("COMPLETED");
     await page.goto(`/@dev-user/${name}`);
+    await page.getByRole("navigation", { name: "모듈 탭" }).getByRole("link", { name: "버전·출처" }).click();
     await page.getByRole("link", { name: "신뢰·비교", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "출처·계보 탐색" }),
@@ -50,6 +51,8 @@ async function publishPrepared(page: Page, name: string, checkTrust = false) {
 }
 
 async function verifyAndDownload(page: Page, name: string) {
+  // 모듈 페이지에서는 헤더 칩을 누르면 무결성 Drawer가 열린다(pen.dev 디자인).
+  await page.getByRole("button", { name: /^무결성 / }).click();
   await expect(page.getByRole("region", { name: "모듈 무결성" })).toContainText(
     "원본 무결성 · 정상",
   );
@@ -59,6 +62,7 @@ async function verifyAndDownload(page: Page, name: string) {
   ).toBeVisible();
   await page.getByRole("button", { name: "파일별 해시 확인" }).click();
   await expect(page.getByText(/파일별 SHA-256 \(/)).toBeVisible();
+  await page.keyboard.press("Escape");
   const [download, preparation] = await Promise.all([
     page.waitForEvent("download"),
     page.waitForResponse(

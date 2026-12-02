@@ -65,7 +65,7 @@ export async function openSurface(
       name:
         surface === "lineage" || surface === "comparison"
           ? "@quality / fixture"
-          : "coverage-fixture",
+          : "검사 상세 — coverage-fixture", // 검사 화면 제목은 "검사 상세", 접근 가능한 이름에 모듈 이름 포함
       exact: true,
     }),
   ).toBeVisible();
@@ -76,6 +76,8 @@ export async function openSurface(
       longTasks: [],
     });
   });
+  if (surface === "lineage" || surface === "comparison")
+    await page.getByRole("navigation", { name: "모듈 탭" }).getByRole("link", { name: "버전·출처" }).click();
   const start = await page.evaluate(() => performance.now());
   if (surface === "lineage" || surface === "comparison") {
     const link = page.getByRole("link", { name: "신뢰·비교", exact: true });
@@ -84,25 +86,29 @@ export async function openSurface(
       await page.keyboard.press("Enter");
     } else await link.click();
     if (surface === "lineage") {
-      const direction = page.getByRole("combobox", {
+      // 신규 UI: 탐색 방향은 분할 컨트롤(group "탐색 방향")이다. 같은 의미(파생 방향 선택)를 검증한다.
+      const directionGroup = page.getByRole("group", {
         name: "탐색 방향",
         exact: true,
       });
-      // Fixture setup: native popup arrow keys are not simulated by macOS headless Chrome.
-      // The node-list selection → evidence workflow below uses only Tab/Enter.
-      await direction.selectOption("descendants");
-      await expect(direction).toHaveValue("descendants");
+      const descendants = directionGroup.getByRole("button", {
+        name: "파생 방향",
+        exact: true,
+      });
+      await descendants.click();
+      await expect(descendants).toHaveAttribute("aria-pressed", "true");
+      await expect(
+        directionGroup.getByRole("button", { name: "원본 방향", exact: true }),
+      ).toHaveAttribute("aria-pressed", "false");
       await expect(
         page.getByRole("region", { name: labels.lineage, exact: true }),
       ).toContainText(`접근 가능한 노드 ${size}개`);
     }
   } else {
-    const trigger = page.getByText(
-      surface === "risk"
-        ? "정적 위험 경로·코드 근거 열기"
-        : "동적 분석 비실행 데모 열기",
-      { exact: true },
-    );
+    // 신규 UI: 접힘 행(summary)이 트리거다. 같은 요소에 Tab으로 도달해 Enter로 연다.
+    const trigger = page.locator("summary").filter({
+      hasText: surface === "risk" ? "위험 경로·코드 근거" : "동적 분석·비실행 데모",
+    });
     if (keyboard) {
       await tabTo(page, trigger);
       await page.keyboard.press("Enter");

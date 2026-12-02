@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import type { components } from "../src/api/generated/schema";
 import type { Scan } from "../src/components/live-shared";
 import { partialAnalysis, scanFixture } from "./fixtures/analysis-coverage";
+import { evidence } from "./helpers/evidence";
 
 // 실패한 검사는 실제 스택에서 만들 수 없어 API 응답을 모두 대신 돌려준다(#20).
 const OLD = "11111111-1111-4111-8111-111111111111";
@@ -52,6 +53,11 @@ const report = (overrides: Record<string, unknown> = {}) => ({
   warnings: [],
   expires_at: new Date(Date.now() + 3600_000).toISOString(),
   ...overrides,
+});
+
+// EVIDENCE_DIR가 있을 때만 각 시나리오가 끝난 화면을 3개 너비로 저장한다(단언 없음).
+test.afterEach(async ({ page }, testInfo) => {
+  await evidence(page, `C7PQf-${testInfo.title.replace(/[^a-z0-9]+/gi, "-").slice(0, 50)}`);
 });
 
 type Reply = { status: number; json: unknown };

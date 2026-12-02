@@ -6,6 +6,7 @@ import { api, ApiError, unwrap } from "@/api/client";
 import type { components } from "@/api/generated/schema";
 import { loginUrl, useAuth } from "./auth";
 import { SecurityBadge } from "./security-badge";
+import { SeverityStackBar } from "./ui/charts";
 import { Button } from "./ui/button";
 import {
   Dialog,
@@ -17,7 +18,7 @@ import {
 type Detail = components["schemas"]["RepositoryDetail"];
 const NAME = /^[a-z0-9][a-z0-9_-]{0,99}$/;
 const action =
-  "flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-white px-3.5 text-sm font-semibold hover:bg-slate-50";
+  "flex h-ctl-md items-center justify-center gap-2 whitespace-nowrap rounded-r6 border border-line-strong bg-surface px-4 text-14 font-semibold text-navy hover:bg-canvas max-sm:flex-1";
 
 export function StarButton({ detail }: { detail: Detail }) {
   const { user, loginAvailable } = useAuth();
@@ -31,11 +32,11 @@ export function StarButton({ detail }: { detail: Detail }) {
   const body = (
     <>
       <Star
-        size={15}
+        size={16}
         className={state.starred ? "fill-amber-400 text-amber-400" : ""}
       />
       {label}
-      <span className="tabular-nums text-slate-500">{state.count}</span>
+      <span className="tabular-nums text-ink-3">{state.count}</span>
     </>
   );
   // 로그아웃 상태에서는 누르면 로그인하러 간다.
@@ -84,15 +85,15 @@ export function ForkButton({ detail }: { detail: Detail }) {
   const [error, setError] = useState("");
   const label = (
     <>
-      <GitFork size={15} />내 저장소로 가져오기
-      <span className="tabular-nums text-slate-500">{detail.fork_count}</span>
+      <GitFork size={16} />내 저장소로 가져오기
+      <span className="tabular-nums text-ink-3">{detail.fork_count}</span>
     </>
   );
   // 자기 모듈은 가져올 수 없다. 저장된 버전이 없으면 가져올 것이 없다.
   if (detail.is_owner || !detail.latest_version) return null;
   if (!user)
     return loginAvailable ? (
-      <a className={action} href={loginUrl(path)}>
+      <a id="fork-trigger" className={action} href={loginUrl(path)}>
         {label}
       </a>
     ) : null;
@@ -101,7 +102,7 @@ export function ForkButton({ detail }: { detail: Detail }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <button type="button" className={action}>
+        <button id="fork-trigger" type="button" className={action}>
           {label}
         </button>
       </DialogTrigger>
@@ -115,14 +116,14 @@ export function ForkButton({ detail }: { detail: Detail }) {
         <DialogTitle className="text-lg font-semibold">
           내 저장소로 가져오기
         </DialogTitle>
-        <DialogDescription className="mt-1 text-slate-600">
+        <DialogDescription className="mt-1 text-ink-2">
           @{detail.owner}/{detail.name} {detail.latest_version}을 @{user.login}{" "}
           아래로 가져옵니다. 파일은 그대로이고 검사 결과도 함께 옵니다.
         </DialogDescription>
         {/* 가져오기 전에 원본의 보안 상태와 라이선스를 확인하게 한다. */}
         <section
           aria-label="원본 보안 요약"
-          className="mt-4 rounded-lg border border-line bg-[#fafbfe] p-4"
+          className="mt-4 rounded-r10 border border-line bg-canvas p-4"
         >
           {version && scan ? (
             <>
@@ -136,7 +137,11 @@ export function ForkButton({ detail }: { detail: Detail }) {
                 version={version.version}
                 scannedAt={scan.finished_at || scan.created_at}
               />
-              <p className="mt-3 text-xs text-slate-600">
+              <SeverityStackBar
+                className="mt-3"
+                counts={{ critical: scan.summary.critical, high: scan.summary.high, medium: scan.summary.medium, low: scan.summary.low, info: scan.summary.info, unknown: scan.summary.unknown }}
+              />
+              <p className="mt-2 text-13 text-ink-2">
                 탐지 {scan.summary.total}건 · Critical {scan.summary.critical} ·
                 High {scan.summary.high} · Medium {scan.summary.medium}
                 {scan.scope_summary?.example?.total
@@ -145,9 +150,9 @@ export function ForkButton({ detail }: { detail: Detail }) {
               </p>
             </>
           ) : (
-            <p className="text-xs text-slate-600">검사 결과가 없습니다.</p>
+            <p className="text-13 text-ink-2">검사 결과가 없습니다.</p>
           )}
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-13 text-ink-2">
             라이선스: {version?.license || "표시 없음"}
           </p>
         </section>
@@ -189,17 +194,18 @@ export function ForkButton({ detail }: { detail: Detail }) {
           </div>
           <fieldset>
             <legend className="label">공개 여부</legend>
-            <div className="flex gap-5">
+            <div className="inline-flex gap-1 rounded-r6 bg-line p-1">
               {(
                 [
                   ["PRIVATE", "비공개"],
                   ["PUBLIC", "공개"],
                 ] as const
               ).map(([value, text]) => (
-                <label key={value} className="flex items-center gap-2">
+                <label key={value} className={`relative flex cursor-pointer items-center rounded-r6 px-4 py-2 text-13 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${visibility === value ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2"}`}>
                   <input
                     type="radio"
                     name="fork-visibility"
+                    className="absolute inset-0 cursor-pointer opacity-0"
                     checked={visibility === value}
                     onChange={() => setVisibility(value)}
                   />
@@ -209,7 +215,7 @@ export function ForkButton({ detail }: { detail: Detail }) {
             </div>
           </fieldset>
           {error && (
-            <p role="alert" className="text-red-700">
+            <p role="alert" className="text-sev-critical-fg">
               {error}
             </p>
           )}

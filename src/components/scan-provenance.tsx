@@ -129,7 +129,7 @@ function Fields({
     <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
       {Object.entries(labels).map(([key, label]) => (
         <div key={key} className="min-w-0">
-          <dt className="text-sm text-slate-500">{label}</dt>
+          <dt className="text-sm text-ink-3">{label}</dt>
           <dd className="mt-1 break-all font-mono text-sm">
             {values[key] == null
               ? key === "checkov_version"
@@ -153,14 +153,14 @@ export function ScanProvenance({
   return (
     <section
       aria-label="분석 환경·후처리 이력"
-      className="my-6 min-w-0 rounded-lg border border-line bg-white p-4"
+      className="my-3 min-w-0 rounded-r10 border border-line bg-surface px-4 py-1"
     >
       <details>
         <summary className="min-h-11 cursor-pointer rounded py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
           분석 환경·후처리 이력
         </summary>
         <div className="mt-3 space-y-5">
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-ink-2">
             검사 당시 기록된 도구·규칙 버전입니다. 규칙 해시는 변경 식별용이며
             소스·ZIP 해시 무결성 검증과 별개입니다. 현재 서버 버전으로 보완하지
             않습니다.
@@ -203,7 +203,7 @@ export function ScanProvenance({
           </div>
           <div>
             <h3 className="mb-3 font-semibold">후처리 이력 (reapply)</h3>
-            <p className="mb-3 text-sm text-slate-600">
+            <p className="mb-3 text-sm text-ink-2">
               최초 검사와 별도로 기록됩니다. 후처리는 상관 위험을 재분석하지
               않습니다. 시각은 UTC 기준입니다.
             </p>
@@ -231,7 +231,7 @@ export function ScanProvenance({
           </div>
           <button
             type="button"
-            className="min-h-11 rounded border border-line px-3 text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+            className="min-h-11 rounded border border-line px-3 text-brand-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(

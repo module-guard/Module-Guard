@@ -36,9 +36,14 @@ test("scan form → actual fixture pipeline → results, graph, trace and attack
     timeout: 30000,
   });
   await page.getByRole("button", { name: /^보안 설정/ }).click();
-  await expect(page.getByText("CKV_AWS_62", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("article").getByText("CKV_AWS_62", { exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: /^공급망/ }).click();
-  await expect(page.getByText("TFSC004", { exact: true })).toBeVisible();
+  // 규칙 ID는 히트맵 행·묶음 머리글에도 나온다(pen.dev 디자인). 탐지 카드 안에서 확인한다.
+  await expect(
+    page.getByRole("article").getByText("TFSC004", { exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: /^의존성/ }).click();
   await expect(
     page.getByRole("group", { name: "의존성 그래프" }),

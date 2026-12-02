@@ -2,6 +2,10 @@
 import type { components } from "@/api/generated/schema";
 import { describe, toneClass } from "@/lib/labels";
 import { exactTime, relativeTime } from "@/lib/format";
+import { RefreshCw } from "lucide-react";
+import { Alert } from "./ui/alert";
+import { Button } from "./ui/button";
+import { Skeleton } from "./ui/states";
 export type Scan = components["schemas"]["ScanResponse"];
 export type Finding = components["schemas"]["FindingResponse"];
 export function Panel({
@@ -25,15 +29,28 @@ export function State({
   error?: string;
   retry?: () => void;
 }) {
+  if (error)
+    return (
+      <Alert
+        className="my-4"
+        tone="danger"
+        title={error}
+        action={
+          retry && (
+            <Button variant="secondary" size="sm" onClick={retry}>
+              <RefreshCw aria-hidden /> 다시 시도
+            </Button>
+          )
+        }
+      />
+    );
   return (
-    <Panel>
-      <p role={error ? "alert" : "status"}>{error || "불러오는 중…"}</p>
-      {error && retry && (
-        <button className="mt-3 text-brand" onClick={retry}>
-          다시 시도
-        </button>
-      )}
-    </Panel>
+    <div role="status" className="my-4 space-y-3 rounded-r10 border border-line bg-surface p-4">
+      <Skeleton className="h-4 w-40" />
+      <Skeleton className="h-3 w-full" />
+      <Skeleton className="h-3 w-2/3" />
+      <span className="sr-only">불러오는 중…</span>
+    </div>
   );
 }
 export function Badge({ value }: { value: string }) {
@@ -41,7 +58,7 @@ export function Badge({ value }: { value: string }) {
   return (
     <span
       title={hint}
-      className={`inline-block whitespace-nowrap rounded border px-2 py-0.5 text-xs ${toneClass[tone]}`}
+      className={`inline-flex h-6 items-center whitespace-nowrap rounded-full border px-2 text-12 font-semibold ${toneClass[tone]}`}
     >
       {label}
     </span>
@@ -56,7 +73,7 @@ export function Time({ value }: { value: string }) {
 }
 export function DemoLabel({ demo }: { demo?: boolean }) {
   return demo ? (
-    <p className="my-2 rounded bg-amber-50 p-3 text-amber-800">
+    <p className="my-2 rounded bg-sev-medium-bg p-3 text-sev-medium-fg">
       개발용 Fixture 시나리오 · Checkov 입력은 고정 fixture이며 실제 GitHub 검사
       결과가 아닙니다.
     </p>
@@ -94,11 +111,11 @@ export function Pager({
   );
 }
 const severityBars = [
-  ["critical", "Critical", "bg-red-500"],
-  ["high", "High", "bg-orange-400"],
-  ["medium", "Medium", "bg-amber-400"],
-  ["low", "Low", "bg-blue-400"],
-  ["info", "Info", "bg-slate-400"],
+  ["critical", "Critical", "bg-sev-critical"],
+  ["high", "High", "bg-sev-high"],
+  ["medium", "Medium", "bg-sev-medium"],
+  ["low", "Low", "bg-sev-low"],
+  ["info", "Info", "bg-sev-info"],
 ] as const;
 /** 심각도별 막대. 미분류는 비율에서 빼고 아래에 따로 적는다. */
 export function SeverityBars({ summary }: { summary: Scan["summary"] }) {
@@ -107,10 +124,10 @@ export function SeverityBars({ summary }: { summary: Scan["summary"] }) {
     <div>
       {severityBars.map(([key, label, color]) => (
         <div key={key} className="my-2.5 flex items-center gap-3">
-          <span className="w-16 text-slate-600">{label}</span>
-          <div className="h-2 flex-1 rounded bg-slate-100">
+          <span className="w-16 text-13 text-ink-2">{label}</span>
+          <div className="h-2 flex-1 rounded-full bg-line">
             <div
-              className={`h-2 rounded ${color}`}
+              className={`h-2 rounded-full ${color}`}
               style={{
                 width: `${classified ? (summary[key] / classified) * 100 : 0}%`,
               }}
@@ -123,7 +140,7 @@ export function SeverityBars({ summary }: { summary: Scan["summary"] }) {
       ))}
       {summary.unknown > 0 && (
         <p
-          className="mt-4 text-xs text-slate-400"
+          className="mt-4 text-xs text-ink-3"
           title="검사 도구가 심각도를 제공하지 않은 탐지입니다."
         >
           심각도 미분류 <span className="tabular-nums">{summary.unknown}</span>
@@ -149,7 +166,7 @@ export function ExampleNote({
   ).filter(([, count]) => count > 0);
   return (
     <p
-      className="mt-2 text-xs text-slate-500"
+      className="mt-2 text-xs text-ink-3"
       title="examples/, example/, test/, tests/ 아래에서 나왔거나 그곳에서 모듈을 불러 쓸 때 나온 탐지입니다. 배지와 위 숫자에는 포함되지 않습니다."
     >
       예제에서 <span className="tabular-nums">{example.total}</span>건
@@ -176,29 +193,32 @@ export function FileRef({
 export function FindingView({
   finding: f,
   onOpen,
+  flat = false,
 }: {
   finding: Finding;
   onOpen?: () => void;
+  /** 규칙 묶음 안에서는 테두리 없이 줄만 긋는다. */
+  flat?: boolean;
 }) {
   return (
-    <article className="my-3 rounded-lg border border-line bg-white p-5">
+    <article className={flat ? "border-b border-line p-3 last:border-0" : "my-3 rounded-r10 border border-line bg-surface p-4"}>
       <div className="flex flex-wrap items-center gap-2">
         <Badge value={f.severity} />
         {f.scope === "EXAMPLE" && (
-          <span className="rounded border border-line bg-white px-1.5 py-0.5 text-xs text-slate-500">
+          <span className="rounded border border-line bg-white px-1.5 py-0.5 text-xs text-ink-3">
             예제
           </span>
         )}
         {f.raw_data?.severity_source === "moduleguard" && (
           <span
-            className="text-xs text-slate-400"
+            className="text-xs text-ink-3"
             title="검사 도구가 심각도를 주지 않아 ModuleGuard가 규칙의 의미에 따라 지정한 등급입니다."
           >
             ModuleGuard 기준
           </span>
         )}
         <code>{f.rule_id}</code>
-        <span className="text-slate-400">{f.scanner}</span>
+        <span className="text-ink-3">{f.scanner}</span>
       </div>
       <DemoLabel demo={f.raw_data?.development_fixture === true} />
       <h3 className="my-3">{f.title}</h3>
@@ -216,7 +236,7 @@ export function FindingView({
       {f.description && f.description !== f.title && (
         <p className="my-3 whitespace-pre-wrap leading-6">{f.description}</p>
       )}
-      <p className="whitespace-pre-wrap text-slate-500">{f.guideline}</p>
+      <p className="whitespace-pre-wrap text-ink-3">{f.guideline}</p>
       {f.scanner !== "checkov" && (
         <dl className="mt-3 grid gap-2 text-xs">
           {[
@@ -231,7 +251,7 @@ export function FindingView({
             (k) =>
               f.raw_data?.[k] != null && (
                 <div key={k}>
-                  <dt className="inline text-slate-400">{k}: </dt>
+                  <dt className="inline text-ink-3">{k}: </dt>
                   <dd className="inline break-all">{String(f.raw_data[k])}</dd>
                 </div>
               ),
@@ -239,7 +259,7 @@ export function FindingView({
         </dl>
       )}
       {onOpen && (
-        <button className="mt-4 font-semibold text-brand" onClick={onOpen}>
+        <button className="mt-4 font-semibold text-brand-text" onClick={onOpen}>
           근거 및 영향 경로 보기 →
         </button>
       )}

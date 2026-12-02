@@ -82,7 +82,7 @@ test("demo scenario 1-7 in one flow", async ({ page }, info) => {
     await expect(card).toBeVisible();
     await expect(card).toContainText(VPC);
     await expect(card).toContainText("미러");
-    await expect(card).toContainText(/주요 위험 없음|주의 \d+종|위험 \d+종/);
+    await expect(card).toContainText(/Critical·High 없음|주의 \d+종|위험 \d+종/);
     await expect(card.getByTitle("별표")).toHaveText(/^\d+$/);
     await expect(card.getByTitle("가져간 수")).toHaveText(/^\d+$/);
     await card.click();
@@ -92,7 +92,8 @@ test("demo scenario 1-7 in one flow", async ({ page }, info) => {
     await expect(page).toHaveURL(new RegExp(`/@${MIRROR}/${VPC}$`));
     await expect(page.locator(".markdown h1").first()).toBeVisible();
     const tabs = page.getByRole("navigation", { name: "모듈 탭" });
-    await tabs.getByRole("link", { name: "입력·출력" }).click();
+    await tabs.getByRole("link", { name: "사용하기" }).click();
+    await page.getByRole("link", { name: "입력·출력" }).click();
     await expect(
       page.getByRole("cell", { name: "cidr", exact: true }),
     ).toBeVisible();

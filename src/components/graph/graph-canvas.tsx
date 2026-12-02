@@ -21,16 +21,16 @@ import { prepareGraph } from "./normalize";
 import { useGraphLayout } from "./use-graph-layout";
 import type { VisualNode, VisualEdge } from "./types";
 export const nodeColors: Record<string, string> = {
-  ROOT_MODULE: "#7c3aed",
-  MODULE: "#4f46e5",
-  RESOURCE: "#b91c1c",
-  DATA: "#0e7490",
-  VARIABLE: "#15803d",
-  LOCAL: "#a16207",
-  OUTPUT: "#be185d",
-  PROVIDER: "#0f766e",
-  REQUIRED_PROVIDER: "#0f766e",
-  UNRESOLVED: "#475569",
+  ROOT_MODULE: "#5B49E8",
+  MODULE: "#1D4ED8",
+  RESOURCE: "#5443DB",
+  DATA: "#C2410C",
+  VARIABLE: "#B45309",
+  LOCAL: "#92400E",
+  OUTPUT: "#047857",
+  PROVIDER: "#475569",
+  REQUIRED_PROVIDER: "#475569",
+  UNRESOLVED: "#64748B",
   SOURCE_TRUST: "#b45309",
   FLOW: "#2563eb",
   SINK: "#b91c1c",
@@ -59,7 +59,7 @@ export function CategoryBadges({
       {badges.map((b, i) => (
         <span
           key={i}
-          className={`rounded px-1 text-xs ${b.sink ? "bg-red-100 font-bold text-red-800" : "bg-blue-100 text-blue-800"}`}
+          className={`rounded px-1 text-xs ${b.sink ? "bg-sev-critical-bg font-bold text-sev-critical-fg" : "bg-sev-low-bg text-sev-low-fg"}`}
         >
           {String(b.value)}
         </span>
@@ -98,12 +98,12 @@ function EntityNode({ data, selected }: NodeProps) {
           ))}
       </div>
       {n.metadata?.attribute_path != null && (
-        <div className="truncate text-xs text-slate-600">
+        <div className="truncate text-xs text-ink-2">
           속성 · {String(n.metadata.attribute_path)}
         </div>
       )}
       {Number(n.metadata?.attribute_count) > 1 && (
-        <div className="text-xs text-slate-600">
+        <div className="text-xs text-ink-2">
           흐름 속성 {String(n.metadata?.attribute_count)}개 · 상세에서 펼치기
         </div>
       )}
@@ -114,7 +114,7 @@ function EntityNode({ data, selected }: NodeProps) {
         <div className="text-xs font-mono">{String(n.metadata.rule)}</div>
       )}
       {n.file_path && (
-        <div className="mt-1 truncate text-xs text-slate-600">
+        <div className="mt-1 truncate text-xs text-ink-2">
           {n.file_path}
           {n.line_start != null ? `:${n.line_start}` : ""}
         </div>
@@ -126,7 +126,7 @@ function EntityNode({ data, selected }: NodeProps) {
 const nodeTypes = {
   entity: EntityNode,
   moduleGroup: ({ data }: NodeProps) => (
-    <div className="p-2 text-xs text-slate-600">{String(data.label)}</div>
+    <div className="p-2 text-xs text-ink-2">{String(data.label)}</div>
   ),
 };
 export function edgeStyle(e: VisualEdge) {
@@ -269,6 +269,8 @@ export function GraphCanvas({
   );
   const detail = shownNodes.find((n) => n.id === selected);
   const edgeDetail = shownEdges.find((e) => e.id === selectedEdge);
+  const incoming = detail ? shownEdges.filter((e) => e.target === detail.id) : [];
+  const outgoing = detail ? shownEdges.filter((e) => e.source === detail.id) : [];
   if (error)
     return (
       <div role="alert">
@@ -284,11 +286,11 @@ export function GraphCanvas({
     <section
       className={
         expanded
-          ? "fixed inset-3 z-50 overflow-auto rounded-xl border bg-white p-5 shadow-xl"
+          ? "fixed inset-3 z-50 overflow-auto rounded-r10 border border-line bg-surface p-5 shadow-xl"
           : "relative min-w-0"
       }
     >
-      <div className="my-3 flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 p-3 text-sm">
+      <div className="my-3 flex flex-wrap items-center gap-3 rounded-r10 bg-canvas p-3 text-14">
         <strong>
           노드 {shownNodes.length}개 · 연결선 {shownEdges.length}개
         </strong>
@@ -340,7 +342,7 @@ export function GraphCanvas({
           </select>
         </label>
         <button
-          className="rounded border bg-white px-3 py-1"
+          className="h-ctl-sm rounded-r6 border border-line-strong bg-surface px-3 text-13 font-semibold text-navy hover:bg-canvas"
           onClick={() =>
             instance?.fitView({
               includeHiddenNodes: true,
@@ -353,7 +355,7 @@ export function GraphCanvas({
           읽기 배율
         </button>
         <button
-          className="rounded border bg-white px-3 py-1"
+          className="h-ctl-sm rounded-r6 border border-line-strong bg-surface px-3 text-13 font-semibold text-navy hover:bg-canvas"
           onClick={() =>
             instance?.fitView({
               includeHiddenNodes: true,
@@ -366,14 +368,14 @@ export function GraphCanvas({
           전체 맞춤
         </button>
         <button
-          className="ml-auto rounded border bg-white px-3 py-1"
+          className="ml-auto h-ctl-sm rounded-r6 border border-line-strong bg-surface px-3 text-13 font-semibold text-navy hover:bg-canvas"
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? "크게 보기 닫기" : "크게 보기"}
         </button>
       </div>
       {prepared.missing > 0 && (
-        <p role="status" className="my-2 text-amber-700">
+        <p role="status" className="my-2 text-sev-medium-fg">
           응답에 상세가 없는 노드 {prepared.missing}개를 미해결 노드로
           표시했습니다. 연결선은 유지됩니다.
         </p>
@@ -391,7 +393,7 @@ export function GraphCanvas({
             </span>
           ))}
       </div>
-      <p className="mb-2 text-xs text-slate-600">
+      <p className="mb-2 text-xs text-ink-2">
         드래그로 이동 · 휠로 확대/축소 · 선택하면 상세 표시 · 전체 맞춤은 글자가
         작아질 수 있습니다.
         {shownNodes.length > 150 &&
@@ -408,11 +410,11 @@ export function GraphCanvas({
           <button onClick={retryLayout}>다시 시도</button>
         </p>
       ) : (
-        <div className="relative">
+        <div className="relative grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div
             role="group"
             aria-label={label}
-            className="h-[560px] min-w-0 rounded-xl border border-line bg-slate-50/50"
+            className="h-[560px] min-w-0 rounded-r10 border border-line bg-surface"
           >
             <ReactFlow
               key={JSON.stringify([
@@ -460,10 +462,15 @@ export function GraphCanvas({
               />
             </ReactFlow>
           </div>
+          {!(detail || edgeDetail) && (
+            <p className="hidden h-fit rounded-r10 border border-dashed border-line-strong p-4 text-13 text-ink-3 lg:block">
+              노드나 연결선을 선택하면 이 자리에 상세가 보입니다.
+            </p>
+          )}
           {(detail || edgeDetail) && (
             <aside
               aria-label="그래프 상세"
-              className="absolute right-3 top-3 z-10 max-h-[490px] w-72 max-w-[85%] overflow-auto rounded-xl border bg-white p-4 text-sm shadow-lg"
+              className="max-h-[560px] overflow-auto rounded-r10 border border-line bg-surface p-4 text-14 max-lg:absolute max-lg:inset-x-3 max-lg:bottom-3 max-lg:z-10 max-lg:max-h-[60%] max-lg:shadow-lg"
             >
               <button
                 className="mb-3 float-right text-violet-700"
@@ -479,6 +486,20 @@ export function GraphCanvas({
                 <>
                   <strong>{detail.type}</strong>
                   <p className="my-2 break-all font-mono">{detail.address}</p>
+                  <p className="text-13 text-ink-3">
+                    들어오는 연결 {incoming.length} · 나가는 연결 {outgoing.length}
+                  </p>
+                  {incoming.length + outgoing.length > 0 && (
+                    <ul className="my-2 space-y-1 text-13">
+                      {incoming.slice(0, 6).map((e) => (
+                        <li key={`in-${e.id}`} className="break-all">← {nodeById.get(e.source)?.address ?? e.source} <span className="text-ink-3">({e.type})</span></li>
+                      ))}
+                      {outgoing.slice(0, 6).map((e) => (
+                        <li key={`out-${e.id}`} className="break-all">→ {e.target ? nodeById.get(e.target)?.address ?? e.target : "(외부)"} <span className="text-ink-3">({e.type})</span></li>
+                      ))}
+                      {incoming.length + outgoing.length > 12 && <li className="text-ink-3">나머지는 아래 연결선 목록에서 확인합니다.</li>}
+                    </ul>
+                  )}
                   <p>
                     {detail.file_path}
                     {detail.line_start != null ? `:${detail.line_start}` : ""}
@@ -506,7 +527,7 @@ export function GraphCanvas({
                   </details>
                   {onCenter && (
                     <button
-                      className="mt-3 text-violet-700"
+                      className="mt-3 inline-flex h-ctl-sm items-center rounded-r6 bg-brand px-3 text-13 font-semibold text-white hover:bg-brand-strong"
                       onClick={() => onCenter(detail.address)}
                     >
                       {centerLabel}

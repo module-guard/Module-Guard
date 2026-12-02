@@ -2,7 +2,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { api, unwrap } from "@/api/client";
-import { Panel, Badge } from "./live-shared";
+import { FlaskConical } from "lucide-react";
+import { Badge } from "./live-shared";
+import { Alert } from "./ui/alert";
+import { Button } from "./ui/button";
+import { Card } from "./ui/card";
 import { SystemStatus } from "./system-status";
 import { ScanResult } from "./scan-result";
 import { TraceForm } from "./analysis-tabs";
@@ -53,77 +57,80 @@ export function DevelopmentTest() {
   }
   return (
     <>
-      <h1>개발 검증 모드</h1>
-      <p className="my-4 rounded bg-amber-50 px-4 py-3 text-amber-800">
-        개발 모드 · Fixture 시나리오는 실제 GitHub 검사가 아님
+      <p className="mb-4 flex items-center gap-2 text-13 text-ink-2">
+        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-brand-soft px-2 text-12 font-semibold text-brand-text"><FlaskConical size={14} aria-hidden />Dev only</span>
+        개발 모드에서만 보이는 화면입니다.
       </p>
+      <h1 className="text-32 font-bold">개발 검증 모드</h1>
+      <p className="mt-2 text-14 text-ink-2">Fixture 시나리오로 화면을 검증합니다. 실제 GitHub 검사가 아닙니다.</p>
+      <Alert className="my-4" tone="warning" title="개발 모드 · Fixture 시나리오는 실제 GitHub 검사가 아님">
+        Checkov 입력은 고정 fixture입니다.
+      </Alert>
       <SystemStatus />
-      <Panel title="저장소 검사">
-        <button
-          className="mb-3 text-brand"
-          onClick={() =>
-            setSource(
-              "https://github.com/terraform-aws-modules/terraform-aws-vpc",
-            )
-          }
-        >
-          terraform-aws-vpc 예제 주소 입력
-        </button>
-        <label className="label">
-          저장소 주소
-          <input
-            className="input mt-2"
-            value={source}
-            onChange={(e) => setSource(e.target.value)}
-          />
-        </label>
-        <div className="mt-4 flex gap-4">
+      <div className="my-4 grid gap-4 lg:grid-cols-2">
+        <Card title="저장소 검사" desc="terraform-aws-vpc 예제 주소 입력">
           <button
-            className="rounded bg-brand px-4 py-2 text-white"
-            disabled={busy || !source}
-            onClick={() => start()}
+            className="mb-3 text-14 font-semibold text-brand-text hover:underline"
+            onClick={() =>
+              setSource(
+                "https://github.com/terraform-aws-modules/terraform-aws-vpc",
+              )
+            }
           >
-            검사 시작
+            terraform-aws-vpc 예제 주소 입력
           </button>
-          <button
-            className="rounded border border-violet-200 px-4 py-2 text-brand"
-            disabled={busy}
-            onClick={() => start(true)}
-          >
-            상관 위험 데모 실행
-          </button>
-        </div>
-        {error && (
-          <p role="alert" className="mt-3 text-red-700">
-            {error}
-          </p>
-        )}
-      </Panel>
-      <Panel title="검사 · API 결과">
-        <label className="label">
-          검사 ID
-          <input
-            className="input mt-2"
-            value={id}
-            onChange={(e) => setId(e.target.value)}
-          />
-        </label>
-        <button className="my-3 text-brand" disabled={!id} onClick={check}>
-          API 결과 확인
-        </button>
-        <div className="flex flex-wrap gap-3">
-          {Object.entries(checks).map(([k, v]) => (
-            <span key={k}>
-              {k} <Badge value={v} />
-            </span>
-          ))}
-        </div>
-      </Panel>
+          <label className="label">
+            저장소 주소
+            <input
+              className="input mt-2"
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+            />
+          </label>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button disabled={busy || !source} onClick={() => start()}>
+              검사 시작
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={() => start(true)}>
+              상관 위험 데모 실행
+            </Button>
+          </div>
+          {error && (
+            <p role="alert" className="mt-3 text-sev-critical-fg">
+              {error}
+            </p>
+          )}
+        </Card>
+        <Card title="검사 · API 결과" desc="검사 ID로 결과를 확인합니다.">
+          <label className="label">
+            검사 ID
+            <input
+              className="input mt-2"
+              value={id}
+              onChange={(e) => setId(e.target.value)}
+            />
+          </label>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <Button variant="secondary" disabled={!id} onClick={check}>
+              API 결과 확인
+            </Button>
+            {id && (
+              <Link className="text-14 font-semibold text-brand-text hover:underline" href={`/scans/${id}`}>
+                검사 결과 페이지 열기 →
+              </Link>
+            )}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-3">
+            {Object.entries(checks).map(([k, v]) => (
+              <span key={k}>
+                {k} <Badge value={v} />
+              </span>
+            ))}
+          </div>
+        </Card>
+      </div>
       {id && (
         <>
-          <Link className="text-brand" href={`/scans/${id}`}>
-            검사 결과 페이지 열기 →
-          </Link>
           <ScanResult key={id} id={id} />
           <TraceForm key={`trace:${id}`} id={id} />
         </>
