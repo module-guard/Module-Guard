@@ -65,7 +65,7 @@ export async function openSurface(
       name:
         surface === "lineage" || surface === "comparison"
           ? "@quality / fixture"
-          : "coverage-fixture",
+          : "검사 상세 — coverage-fixture", // 검사 화면 제목은 "검사 상세", 접근 가능한 이름에 모듈 이름 포함
       exact: true,
     }),
   ).toBeVisible();
