@@ -22,6 +22,20 @@ async function openScan(page: Page, scan: Scan) {
       json = { status: "ok", database: "connected", checkov: "available" };
     else if (path.endsWith("/dependencies"))
       json = { modules: [], providers: [], analysis: scan.analysis };
+    else if (path.endsWith("/graph/groups"))
+      // #67: server-side group counts of the dependency graph; this scan has an empty graph.
+      json = {
+        total_nodes: 0,
+        total_edges: 0,
+        unresolved_edges: 0,
+        group_count: 0,
+        groups: [],
+        omitted_groups: 0,
+        omitted_nodes: 0,
+      };
+    else if (path.endsWith("/flow-summary"))
+      // #67: server-side Sankey chains; this scan has no flows.
+      json = { total_flows: 0, analyzed_flows: 0, truncated: false, links: [], groups: [], summary: { total_flows: 0 } };
     else if (path.endsWith("/graph"))
       json = {
         schema_version: 1,
@@ -35,6 +49,19 @@ async function openScan(page: Page, scan: Scan) {
         nodes: [],
         edges: [],
         summary: { total_flows: 0 },
+      };
+    else if (path.endsWith("/findings/summary"))
+      // #67: the heatmap and totals come from the server; this scan has no findings.
+      json = {
+        total: 0,
+        by_severity: {},
+        rule_count: 0,
+        file_count: 0,
+        rules: [],
+        files: [],
+        cells: [],
+        omitted_rules: 0,
+        omitted_files: 0,
       };
     else if (/\/(findings|correlations|entities)$/.test(path)) json = [];
     else throw new Error(`Unexpected API request: ${path}`);
