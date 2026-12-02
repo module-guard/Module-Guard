@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.api.dependencies import Limit, Offset, SessionDep
 from app.auth.visibility import require_visible_scan
@@ -9,6 +9,8 @@ from app.models.enums import Severity
 from app.repositories.finding_repository import FindingRepository
 from app.repositories.scan_repository import ScanRepository
 from app.schemas.finding import FindingResponse
+from app.schemas.source_excerpt import SourceExcerpt
+from app.services.source_excerpt import SourceExcerptService
 
 router = APIRouter(prefix="/scans", tags=["findings"], dependencies=[Depends(require_visible_scan)])
 
@@ -28,4 +30,27 @@ def list_findings(
     ScanRepository(session).get(scan_id)
     return FindingRepository(session).list(
         scan_id, limit, offset, severity, rule_id, resource_type, scanner, scope
+    )
+
+
+@router.get("/{scan_id}/source-excerpt", response_model=SourceExcerpt)
+def source_excerpt(
+    scan_id: UUID,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    file: str | None = Query(default=None, max_length=4096),
+    line: int | None = Query(default=None, ge=1, le=10_000_000),
+    end_line: int | None = Query(default=None, ge=1, le=10_000_000),
+    address: str | None = Query(default=None, max_length=8192),
+    context: int = Query(default=3, ge=0, le=10),
+):
+    """Lines of the scan's own stored source, by file and line or by entity address.
+
+    Never returns generated or example code: if the source is not available the reason says why.
+    """
+    response.headers["Cache-Control"] = "no-store"
+    ScanRepository(session).get(scan_id)
+    return SourceExcerptService(session, request.app.state.scan_service.snapshot_store).excerpt(
+        scan_id, file, line, end_line, address, context
     )
