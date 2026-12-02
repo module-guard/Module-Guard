@@ -1,7 +1,8 @@
 "use client";
+import { Stepper } from "./ui/stepper";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, Copy } from "lucide-react";
+import { Check, ChevronDown, Copy, FlaskConical, ListChecks, Repeat, Route } from "lucide-react";
 import { explainScanError } from "@/api/errors";
 import { api, unwrap } from "@/api/client";
 import { useApi } from "@/api/hooks";
@@ -186,34 +187,33 @@ export function ScanResult({ id }: { id: string }) {
             summaryRef={coverageSummary}
           />
           <ScanProvenance key={`provenance:${s.id}`} scan={s} />
+          {/* 디자인 o5AInx: 보조 근거는 접힘 행으로 모은다(펼치면 같은 내용) */}
           {s.repository && (
-            <VerificationTimeline
-              owner={s.repository.owner}
-              name={s.repository.name}
-              version={s.repository.version ?? ""}
-            />
+            <Accordion icon={<ListChecks size={16} aria-hidden />} title="검증 타임라인">
+              <div className="[&>section]:my-0 [&>section]:border-0 [&>section]:p-0 [&>section>h2]:sr-only [&>section]:pt-3">
+                <VerificationTimeline owner={s.repository.owner} name={s.repository.name} version={s.repository.version ?? ""} />
+              </div>
+            </Accordion>
           )}
           {s.repository && (
-            <ReuseEvidence
-              owner={s.repository.owner}
-              name={s.repository.name}
-              version={s.repository.version ?? ""}
-            />
+            <div className="mt-3">
+              <Accordion icon={<Repeat size={16} aria-hidden />} title="검사 재사용 근거">
+                <div className="[&>section]:my-0 [&>section]:border-0 [&>section]:p-0 [&>section]:pt-3">
+                  <ReuseEvidence owner={s.repository.owner} name={s.repository.name} version={s.repository.version ?? ""} />
+                </div>
+              </Accordion>
+            </div>
           )}
-          <details
-            className="my-4 rounded-r10 border border-line bg-surface p-4 text-14 font-semibold"
-            onToggle={(e) => setRiskOpen(e.currentTarget.open)}
-          >
-            <summary>정적 위험 경로·코드 근거 열기</summary>
-            {riskOpen && <RiskPaths id={s.id} />}
-          </details>
-          <details
-            className="my-4 rounded-r10 border border-line bg-surface p-4 text-14 font-semibold"
-            onToggle={(e) => setDynamicOpen(e.currentTarget.open)}
-          >
-            <summary>동적 분석 비실행 데모 열기</summary>
-            {dynamicOpen && <DynamicDemo />}
-          </details>
+          <div className="mt-3">
+            <Accordion icon={<Route size={16} aria-hidden />} title="위험 경로·코드 근거" onToggle={setRiskOpen}>
+              {riskOpen && <RiskPaths id={s.id} />}
+            </Accordion>
+          </div>
+          <div className="mt-3">
+            <Accordion icon={<FlaskConical size={16} aria-hidden />} title="동적 분석·비실행 데모" onToggle={setDynamicOpen}>
+              {dynamicOpen && <DynamicDemo />}
+            </Accordion>
+          </div>
           <Summary scan={s} />
         </>
       ) : !["COMPLETED", "FAILED"].includes(s.status) ? (
@@ -266,6 +266,16 @@ function Progress({ scan: s }: { scan: Scan }) {
   if (["COMPLETED", "FAILED"].includes(s.status)) return null;
   return (
     <section aria-label="분석 진행" className="my-4 space-y-3 rounded-r10 border border-line bg-surface p-4">
+      {/* 디자인 W33q56: 올리기 4단계(검사)를 이 진행 화면에서 이어서 보여 준다 */}
+      <Stepper
+        steps={[
+          { title: "소스 선택", desc: "정할 곳을 고릅니다" },
+          { title: "확인", desc: "파일·비밀값 검사" },
+          { title: "설정", desc: "이름·공개 여부" },
+          { title: "검사", desc: "정적 분석" },
+        ]}
+        current={4}
+      />
       <div>
         <h2 className="text-16 font-semibold">분석 진행 · {pipelineSentence(s)}</h2>
         <p className="mt-1 text-13 text-ink-3">8단계 파이프라인 (Terraform은 실행하지 않습니다)</p>

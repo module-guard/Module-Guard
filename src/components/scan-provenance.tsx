@@ -153,7 +153,7 @@ export function ScanProvenance({
   return (
     <section
       aria-label="분석 환경·후처리 이력"
-      className="my-6 min-w-0 rounded-lg border border-line bg-white p-4"
+      className="my-3 min-w-0 rounded-r10 border border-line bg-surface px-4 py-1"
     >
       <details>
         <summary className="min-h-11 cursor-pointer rounded py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">

@@ -95,7 +95,7 @@ test("real API: publish, trust, comparison, reputation, risk and non-executing d
   );
   await page.goto(`/@dev-user/${name}/scans/${scanId}`);
   await page
-    .getByText("정적 위험 경로·코드 근거 열기", { exact: true })
+    .locator("summary").filter({ hasText: "위험 경로·코드 근거" })
     .click();
   await expect(
     page.getByRole("region", { name: "정적 위험 경로" }),
@@ -103,7 +103,7 @@ test("real API: publish, trust, comparison, reputation, risk and non-executing d
   await expect(
     page.getByRole("complementary", { name: "코드 근거" }),
   ).toBeVisible();
-  await page.getByText("동적 분석 비실행 데모 열기", { exact: true }).focus();
+  await page.locator("summary").filter({ hasText: "동적 분석·비실행 데모" }).focus();
   await page.keyboard.press("Enter");
   const demo = page.getByRole("region", { name: "동적 분석 비실행 데모" });
   await expect(demo).toContainText("실제 worker 미연결");

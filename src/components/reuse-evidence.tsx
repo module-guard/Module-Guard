@@ -45,6 +45,13 @@ export function ReuseEvidence({
               재사용 판단 기록이 없습니다. 과거 검사에 소급 적용하지 않습니다.
             </p>
           )}
+          {reused.slice(0, 3).map((r) => (
+            <div key={`chip-${r.id}`} className="flex flex-wrap items-center gap-3 text-13" aria-label="재사용 연결 요약" role="group">
+              <Link href={`/scans/${r.source_scan_id}`} className="inline-flex h-ctl-md items-center rounded-r6 border border-brand-soft bg-brand-soft px-3 font-mono text-brand-text">원본 검사 {r.source_scan_id!.slice(0, 8)}…</Link>
+              <span className="flex flex-col items-center text-12 text-brand-text"><span aria-hidden>→</span>검사 결과 재사용</span>
+              <Link href={`/scans/${r.target_scan_id}`} className="inline-flex h-ctl-md items-center rounded-r6 border border-brand px-3 font-mono text-brand-text">현재 검사 {r.target_scan_id.slice(0, 8)}…</Link>
+            </div>
+          ))}
           <GraphCanvas
             label="검사 재사용 관계"
             nodes={ids.map((id) => ({ id, address: id, type: "검사" }))}
