@@ -17,6 +17,7 @@ import { Panel, State, Badge, Pager, FindingView, type Finding } from "./live-sh
 import { Heatmap, Notice } from "./scan-visuals";
 import { Segmented } from "./ui/segmented";
 import { EmptyState, Skeleton } from "./ui/states";
+import { CodeEvidence } from "./code-evidence";
 type Severity = components["schemas"]["Severity"];
 const path = (id: string) => ({ scan_id: id });
 const heatCap = 500;
@@ -302,6 +303,14 @@ function CorrelationDetail({
             rule={r.data.finding.rule_id}
             metadata={{ ...r.data.finding.raw_data, ...r.data.evidence }}
           />
+          <div className="mt-4">
+            <CodeEvidence
+              key={findingId}
+              scanId={id}
+              target={{ file: r.data.finding.file_path, line: r.data.finding.line_start, end: r.data.finding.line_end, address: r.data.finding.resource }}
+              steps={r.data.attack_path as { address?: string }[]}
+            />
+          </div>
           <details className="mt-4">
             <summary>Evidence ID / 경로 메타데이터</summary>
             <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-all text-xs">

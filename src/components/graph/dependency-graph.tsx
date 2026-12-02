@@ -4,6 +4,7 @@ import { api, unwrap } from "@/api/client";
 import { useApi } from "@/api/hooks";
 import { Panel } from "../live-shared";
 import { GraphCanvas } from "./graph-canvas";
+import { GroupSummary } from "./group-summary";
 import type { components } from "@/api/generated/schema";
 import type { Direction } from "./types";
 /** Single endpoint boundary; neighborhood() is the equivalent full-graph adapter. */
@@ -95,6 +96,7 @@ function NeighborhoodControls({
   };
   return (
     <>
+      <GroupSummary id={id} onCenter={changeCenter} />
       <div
         className="my-3 inline-flex gap-1 rounded-r6 bg-line p-1"
         role="group"
