@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -57,3 +57,41 @@ class FlowTraceResponse(BaseModel):
     truncated: bool = False
     explored_steps: int = 0
     max_depth: int
+
+
+class FlowLink(BaseModel):
+    """One band of the data-flow Sankey: `value` real flow paths from `source` to `target`.
+
+    col 0: source group -> the group of the entity the flow reaches ("via");
+    col 1: that entity group -> the group the flow continues to, or "여기서 끝" when nothing
+    continues, or the opaque group when the flow leaves the analysed code.
+    """
+
+    col: int
+    source: str
+    target: str
+    value: int
+    kind: Literal["normal", "source", "opaque"] = "normal"
+
+
+class FlowGroup(BaseModel):
+    """The node addresses behind one Sankey group, so a click can be turned into an exact filter."""
+
+    label: str
+    # Distinct flow-endpoint addresses in this group among the matching flows.
+    address_count: int
+    # The first few (sorted). With address_count == 1 this is the one exact address.
+    addresses: list[str] = Field(default_factory=list)
+
+
+class FlowChainSummary(BaseModel):
+    """Two-step chains joined on entity address, computed on the server for every matching flow."""
+
+    # Flows matching the filters (all of them).
+    total_flows: int
+    # Flows the links were built from; fewer than total_flows only when `truncated`.
+    analyzed_flows: int
+    truncated: bool = False
+    links: list[FlowLink] = Field(default_factory=list)
+    groups: list[FlowGroup] = Field(default_factory=list)
+    summary: dict[str, int] = Field(default_factory=dict)
