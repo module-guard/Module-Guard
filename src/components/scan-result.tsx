@@ -13,6 +13,7 @@ import { ReuseEvidence } from "./reuse-evidence";
 import { VerificationTimeline } from "./trust-explorer";
 import { ScanProvenance } from "./scan-provenance";
 import { IntegritySummary } from "./module-integrity";
+import { AiAnalysisHistory } from "./ai-analysis-panel";
 import { AttemptLinks, ScanRetry } from "./scan-retry";
 import {
   ExampleNote,
@@ -66,6 +67,7 @@ function CopyId({ id }: { id: string }) {
 export function ScanResult({ id }: { id: string }) {
   const { user } = useAuth();
   const [tab, setTab] = useState(0);
+  const [aiPaths, setAiPaths] = useState<string[][]>([]);
   const [riskOpen, setRiskOpen] = useState(false);
   const [dynamicOpen, setDynamicOpen] = useState(false);
   const [coverageOpen, setCoverageOpen] = useState(false);
@@ -144,6 +146,7 @@ export function ScanResult({ id }: { id: string }) {
       {r.error && <State error={r.error} retry={r.retry} />}
       <Progress scan={s} />
       <IntegritySummary info={s.integrity} compact />
+      <AiAnalysisHistory key={id} scanId={id} onPathChange={setAiPaths} />
       {s.error_message && (
         <Panel>
           <p role="alert" className="text-sev-critical-fg">
@@ -261,7 +264,7 @@ export function ScanResult({ id }: { id: string }) {
           />
         </>
       ) : tab === 3 ? (
-        <DependenciesTab id={id} />
+        <DependenciesTab id={id} aiPaths={aiPaths} />
       ) : tab === 4 ? (
         <FlowsTab
           id={id}

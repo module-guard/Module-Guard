@@ -1,0 +1,27 @@
+# One instance per Supervisor identity: mg-oci-supervisor@a.service runs as mg-supervisor-a.
+[Unit]
+Description=Module Guard OCI supervisor %i (no Docker access)
+After=mg-oci-broker.service
+Requires=mg-oci-broker.service
+
+[Service]
+User=mg-supervisor-%i
+Group=mg-supervisor-%i
+SupplementaryGroups=mg-broker-clients
+Environment=APP_ENVIRONMENT=test
+EnvironmentFile=/etc/mg/supervisor-%i/supervisor.env
+WorkingDirectory=/opt/module-guard/backend
+ExecStart=/opt/module-guard/venv/bin/python -m app.services.ai_oci_test_supervisor --test-oci --launch --broker-socket /run/mg-broker/broker.sock --supervisor-id ${SUPERVISOR_ID} --broker-key-file /etc/mg/supervisor-%i/supervisor.key
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+# Defence in depth: even a misconfigured group cannot expose these to the Supervisor.
+InaccessiblePaths=/run/mg-docker /etc/mg/broker /etc/mg/egress /var/run/docker.sock
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

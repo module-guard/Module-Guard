@@ -1,0 +1,31 @@
+[Unit]
+Description=Module Guard OCI runtime broker (the only Docker client)
+After=mg-oci-docker-rootless.service
+Requires=mg-oci-docker-rootless.service
+
+[Service]
+User=mg-broker
+Group=mg-broker
+SupplementaryGroups=mg-snapshots
+Environment=DOCKER_HOST=unix:///run/mg-docker/docker.sock
+WorkingDirectory=/opt/module-guard/backend
+ExecStart=/opt/module-guard/venv/bin/python -m app.services.ai_oci_broker --config /etc/mg/broker/broker.json
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+# The socket is created 0600 and widened to 0660 mg-broker-clients by the broker itself.
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/run/mg-broker
+ReadOnlyPaths=/var/lib/mg/snapshots
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallFilter=@system-service
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target

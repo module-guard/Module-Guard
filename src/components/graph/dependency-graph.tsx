@@ -30,7 +30,13 @@ export const loadNeighborhood = (
       },
     }),
   );
-export function DependencyGraph({ id }: { id: string }) {
+export function DependencyGraph({
+  id,
+  aiPaths = [],
+}: {
+  id: string;
+  aiPaths?: string[][];
+}) {
   const graph = useApi(
     (s) =>
       unwrap(
@@ -44,7 +50,12 @@ export function DependencyGraph({ id }: { id: string }) {
   return (
     <Panel title="Dependency Graph · 읽기 전용">
       {graph.data ? (
-        <NeighborhoodControls key={id} id={id} graph={graph.data} />
+        <NeighborhoodControls
+          key={id}
+          id={id}
+          graph={graph.data}
+          aiPaths={aiPaths}
+        />
       ) : (
         <GraphCanvas
           loading={!graph.error}
@@ -58,9 +69,11 @@ export function DependencyGraph({ id }: { id: string }) {
 function NeighborhoodControls({
   id,
   graph,
+  aiPaths,
 }: {
   id: string;
   graph: components["schemas"]["GraphResponse"];
+  aiPaths: string[][];
 }) {
   const [scope, setScope] = useState<"near" | "all">("near");
   const [center, setCenter] = useState(
@@ -201,7 +214,14 @@ function NeighborhoodControls({
       {scope === "near" && r.data?.truncated && (
         <p role="status">일부 노드가 생략되었습니다. 범위를 좁혀 주세요.</p>
       )}
+      {aiPaths.length > 0 && (
+        <p className="my-2 text-sm text-red-700">
+          AI 위험 경로에 포함된 노드와 연결을 강조합니다. 현재 표시 범위 밖의
+          노드는 전체 그래프에서 확인하세요.
+        </p>
+      )}
       <GraphCanvas
+        riskPaths={aiPaths}
         key={scope}
         nodes={
           scope === "all"

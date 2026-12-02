@@ -77,7 +77,11 @@ function EntityNode({ data, selected }: NodeProps) {
         borderColor: nodeColors[n.type] ?? "#7c3aed",
         borderStyle:
           n.type === "UNRESOLVED" || dashed(n.metadata) ? "dashed" : "solid",
-        outline: selected ? "3px solid #c4b5fd" : undefined,
+        outline: n.metadata?.ai_risk
+          ? "4px solid #dc2626"
+          : selected
+            ? "3px solid #c4b5fd"
+            : undefined,
       }}
     >
       <Handle type="target" position={Position.Left} />
@@ -166,6 +170,7 @@ function RoutedEdge(props: EdgeProps) {
 const edgeTypes = { routed: RoutedEdge };
 const EMPTY_NODES: VisualNode[] = [];
 const EMPTY_EDGES: VisualEdge[] = [];
+const EMPTY_PATHS: string[][] = [];
 export function GraphCanvas({
   nodes = EMPTY_NODES,
   edges = EMPTY_EDGES,
@@ -175,6 +180,7 @@ export function GraphCanvas({
   onCenter,
   centerLabel = "이 노드 중심으로 보기",
   label = "의존성 그래프",
+  riskPaths = EMPTY_PATHS,
 }: {
   nodes?: VisualNode[];
   edges?: VisualEdge[];
@@ -184,6 +190,7 @@ export function GraphCanvas({
   onCenter?: (address: string) => void;
   centerLabel?: string;
   label?: string;
+  riskPaths?: string[][];
 }) {
   const [selected, setSelected] = useState("");
   const [hover, setHover] = useState("");
@@ -224,10 +231,35 @@ export function GraphCanvas({
     }),
     [shownNodes],
   );
+  const riskNodes = useMemo(() => new Set(riskPaths.flat()), [riskPaths]);
+  const riskEdges = useMemo(
+    () =>
+      new Set(
+        riskPaths.flatMap((path) =>
+          path.slice(1).map((id, i) => JSON.stringify([path[i], id])),
+        ),
+      ),
+    [riskPaths],
+  );
   const [flowNodes, setFlowNodes, onNodesChange] = useNodesState(positioned);
   useEffect(() => {
-    setFlowNodes(positioned);
-  }, [positioned, setFlowNodes]);
+    setFlowNodes(
+      positioned.map((node) => {
+        const visual = node.data.node as VisualNode | undefined;
+        if (!visual) return node;
+        return {
+          ...node,
+          data: {
+            ...node.data,
+            node: {
+              ...visual,
+              metadata: { ...visual.metadata, ai_risk: riskNodes.has(visual.id) },
+            },
+          },
+        };
+      }),
+    );
+  }, [positioned, setFlowNodes, riskNodes]);
   useEffect(() => {
     setFlowNodes((current) =>
       current.map((n) => ({ ...n, selected: n.id === selected })),
@@ -261,11 +293,13 @@ export function GraphCanvas({
         type: "routed",
         data: { lane: lanes.get(e.id) ?? 0 },
         label: hover === e.id || selectedEdge === e.id ? e.type : undefined,
-        style: edgeStyle(e),
+        style: riskEdges.has(JSON.stringify([e.source, e.target]))
+          ? { ...edgeStyle(e), stroke: "#dc2626", strokeWidth: 4 }
+          : edgeStyle(e),
         markerEnd: { type: MarkerType.ArrowClosed },
         selected: selectedEdge === e.id,
       })),
-    [shownNodes.length, shownEdges, lanes, hover, selectedEdge],
+    [shownNodes.length, shownEdges, lanes, hover, selectedEdge, riskEdges],
   );
   const detail = shownNodes.find((n) => n.id === selected);
   const edgeDetail = shownEdges.find((e) => e.id === selectedEdge);

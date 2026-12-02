@@ -528,7 +528,8 @@ def backfill_and_check(database_url, monkeypatch):
             "b3": version(copy, "v3", 4, None, stored=False),  # never stored
         }
         session.commit()
-    command.upgrade(config, "head")
+    # Exercise the historical main chain without the PostgreSQL-only AI revision.
+    command.upgrade(config, "0014")
     with sessions() as session:
         records = {r.version_id: r for r in session.scalars(select(LineageRecord))}
         assert set(records) == {ids["a1"], ids["a2"], ids["b1"], ids["b2"]}
@@ -565,7 +566,7 @@ def backfill_and_check(database_url, monkeypatch):
     with engine.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM module_versions")) == 5
         assert "lineage_records" not in engine.dialect.get_table_names(connection)
-    command.upgrade(config, "head")  # and back up again, idempotently
+    command.upgrade(config, "0014")  # and back up again, idempotently
     with sessions() as session:
         assert session.scalar(select(func.count(LineageRecord.id))) == 4
     engine.dispose()

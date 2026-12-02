@@ -1,3 +1,6 @@
+from app.models.ai_budget import AIBudgetAccount, AIBudgetReservation
+from app.models.ai_run import AIAnalysisRun
+from app.models.ai_worker_job import AIWorkerJob
 from app.models.allowblock import AllowBlockEntry, AllowBlockEvent
 from app.models.artifact import DownloadArtifact
 from app.models.finding import Finding
@@ -15,6 +18,10 @@ from app.models.star import Star
 from app.models.user import User
 
 __all__ = [
+    "AIAnalysisRun",
+    "AIWorkerJob",
+    "AIBudgetAccount",
+    "AIBudgetReservation",
     "AllowBlockEntry",
     "AllowBlockEvent",
     "DownloadArtifact",
