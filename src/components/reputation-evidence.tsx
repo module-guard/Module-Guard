@@ -210,7 +210,7 @@ export function ReputationEvidence({
                         {Object.keys(axes).filter((k) => k !== "popularity").map((k) => (
                           <td key={k} className="px-4 py-3 tabular-nums">{e.coverage?.[k] ?? "미확인"}%</td>
                         ))}
-                        <td className="px-4 py-3 text-ink-2">{delta == null ? (prev ? "정책이 달라 비교하지 않음" : "첫 평가") : `확인된 지표 ${delta > 0 ? "+" : ""}${delta}`}</td>
+                        <td className="px-4 py-3 text-ink-2">{delta == null ? (prev ? "정책이 달라 비교하지 않음" : r.data?.next_offset != null ? "다음 페이지의 이전 평가와 비교" : "첫 평가") : `확인된 지표 ${delta > 0 ? "+" : ""}${delta}`}</td>
                       </tr>
                     );
                   })}

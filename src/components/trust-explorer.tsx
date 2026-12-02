@@ -367,8 +367,8 @@ function DivergingCounts({ counts }: { counts: Record<string, number> }) {
       <div className="mb-3 flex justify-end"><Segmented label="변경 요약 보기 방식" value={table ? "table" : "chart"} onChange={(v) => setTable(v === "table")} options={[{ value: "chart", label: "차트" }, { value: "table", label: "표로 보기" }]} /></div>
       {table ? (
         <table className="w-full text-13">
-          <thead><tr>{["종류", "삭제", "추가", "변경", "동일(숨김)"].map((h) => <th key={h} className="py-2 text-left font-semibold text-ink-3">{h}</th>)}</tr></thead>
-          <tbody>{[...rows].map(([kind, r]) => <tr key={kind} className="border-t border-line"><td className="py-2">{kindLabels[kind] ?? kind}</td>{[r.removed, r.added, r.modified, r.unchanged].map((n, i) => <td key={i} className="tabular-nums">{n ?? 0}</td>)}</tr>)}</tbody>
+          <thead><tr>{["종류", "삭제", "추가", "변경", "불확실", "동일(숨김)"].map((h) => <th key={h} className="py-2 text-left font-semibold text-ink-3">{h}</th>)}</tr></thead>
+          <tbody>{[...rows].map(([kind, r]) => <tr key={kind} className="border-t border-line"><td className="py-2">{kindLabels[kind] ?? kind}</td>{[r.removed, r.added, r.modified, r.uncertain, r.unchanged].map((n, i) => <td key={i} className="tabular-nums">{n ?? 0}</td>)}</tr>)}</tbody>
         </table>
       ) : (<>
       <ul className="mb-3 flex gap-4 text-13 text-ink-2">
@@ -379,11 +379,11 @@ function DivergingCounts({ counts }: { counts: Record<string, number> }) {
         {[...rows].map(([kind, r]) => (
           <li key={kind} className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-3 text-13">
             <span className="font-semibold text-ink">{kindLabels[kind] ?? kind}</span>
-            <span className="grid grid-cols-2 items-center" role="img" aria-label={`삭제 ${r.removed ?? 0}, 추가 ${r.added ?? 0}`}>
+            <span className="grid grid-cols-2 items-center" role="img" aria-label={`삭제 ${r.removed ?? 0}, 추가 ${r.added ?? 0}, 불확실 ${r.uncertain ?? 0}`}>
               <span className="flex justify-end border-r border-line-strong pr-px"><i className="block h-3 rounded-l-sm bg-sev-critical" style={{ width: `${((r.removed ?? 0) / max) * 100}%` }} /></span>
               <span><i className="block h-3 rounded-r-sm bg-ok" style={{ width: `${((r.added ?? 0) / max) * 100}%` }} /></span>
             </span>
-            <span className="whitespace-nowrap text-ink-3">삭제 {r.removed ?? 0} · 추가 {r.added ?? 0} · 변경 {r.modified ?? 0}{r.unchanged != null && ` · 동일 ${r.unchanged} 숨김`}</span>
+            <span className="whitespace-nowrap text-ink-3">삭제 {r.removed ?? 0} · 추가 {r.added ?? 0} · 변경 {r.modified ?? 0}{r.uncertain != null && ` · 불확실 ${r.uncertain}`}{r.unchanged != null && ` · 동일 ${r.unchanged} 숨김`}</span>
           </li>
         ))}
       </ul>

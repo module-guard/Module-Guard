@@ -89,7 +89,7 @@ export function FileChanges({ node }: { node: Node }) {
   return (
     <section aria-label="파일 변경" className="rounded-r10 border border-line bg-surface">
       <div className="flex flex-wrap items-center gap-2 p-3">
-        <input aria-label="파일 검색" placeholder="파일 경로 검색" className={`${field} min-w-0 flex-[1_1_12rem]`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input aria-label="파일 검색" placeholder="이 페이지에서 파일 경로 검색" className={`${field} min-w-0 flex-[1_1_12rem]`} value={q} onChange={(e) => setQ(e.target.value)} />
         <select aria-label="변경 종류" className={field} value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="">전체</option>
           {Object.entries(changeWords).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { confirmedDelta, countBy, groupByPrefix, parseKindCounts } from "../aggregate";
 
 describe("aggregate helpers", () => {
+  it("parseKindCounts keeps uncertain and the tail of keys with more than one colon", () => {
+    const rows = parseKindCounts({ "finding:uncertain": 5, "finding:added": 1, "a:b:c": 2 });
+    expect(rows.get("finding")).toEqual({ uncertain: 5, added: 1 });
+    expect(rows.get("a")).toEqual({ "b:c": 2 });
+  });
   it("countBy sorts by count and keeps ties stable", () => {
     expect(countBy(["a", "b", "a", "c", "a", "b"], (x) => x)).toEqual([["a", 3], ["b", 2], ["c", 1]]);
   });

@@ -11,7 +11,8 @@ export function countBy<T>(items: T[], key: (t: T) => string): [string, number][
 export function parseKindCounts(counts: Record<string, number>): Map<string, Record<string, number>> {
   const rows = new Map<string, Record<string, number>>();
   for (const [k, v] of Object.entries(counts)) {
-    const [kind, change] = k.includes(":") ? k.split(":") : ["기타", k];
+    const at = k.indexOf(":");
+    const [kind, change] = at >= 0 ? [k.slice(0, at), k.slice(at + 1)] : ["기타", k];
     rows.set(kind, { ...(rows.get(kind) ?? {}), [change]: v });
   }
   return rows;

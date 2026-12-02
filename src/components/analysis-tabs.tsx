@@ -107,7 +107,7 @@ function RuleGroup({ rule, items, open }: { rule: string; items: Finding[]; open
         <Badge value={first.severity} />
         <code className="text-13 text-ink-2">{rule}</code>
         <span className="min-w-0 flex-1 text-14 font-semibold">{first.title}</span>
-        <span className="text-13 text-ink-3">리소스 {resources}개 · 탐지 {items.length}건</span>
+        <span className="text-13 text-ink-3">이 페이지: 리소스 {resources}개 · 탐지 {items.length}건</span>
       </summary>
       <div className="border-t border-line px-2">
         {items.map((f) => <FindingView key={f.id} finding={f} flat />)}
@@ -397,7 +397,7 @@ function Entities({ id }: { id: string }) {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input
           aria-label="선언 주소 검색"
-          placeholder="주소 검색 (aws_vpc.main…)"
+          placeholder="이 페이지에서 주소 검색 (aws_vpc.main…)"
           className="h-ctl-md min-w-0 flex-[1_1_14rem] rounded-r6 border border-line-strong bg-surface px-3 text-14"
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -683,6 +683,7 @@ export function FlowsTab({
   const [list, setList] = useState(false);
   const [source, setSource] = useState("");
   const [target, setTarget] = useState("");
+  const [groupNote, setGroupNote] = useState("");
   const [type, setType] = useState("");
   const [offset, setOffset] = useState(0);
   const [entity, setEntity] = useState("");
@@ -749,7 +750,21 @@ export function FlowsTab({
       {view === "browse" ? (
         <>
           {r.data && !list && (
-            <FlowSankey data={r.data} all={all} onLoadAll={() => setAll(true)} onNode={(g) => { setSource(r.data?.nodes.find((n) => groupOf(n.address) === g)?.address ?? ""); setOffset(0); }} />
+            <>
+            <FlowSankey data={r.data} all={all} onLoadAll={() => setAll(true)} onNode={(g, side) => {
+              // 서버의 Source·Target 필터는 정확히 같은 주소만 거른다. 묶음에 주소가 하나일 때만 걸고, 여럿이면 안내만 한다.
+              const members = [...new Set((r.data?.nodes ?? []).filter((n) => groupOf(n.address) === g).map((n) => n.address))];
+              if (members.length === 1) {
+                setSource(side === "from" ? members[0] : "");
+                setTarget(side === "to" ? members[0] : "");
+                setGroupNote("");
+              } else {
+                setGroupNote(members.length > 1 ? `${g}에는 주소 ${members.length}개가 묶여 있어 하나의 필터로 걸 수 없습니다. Source·Target 검색에 주소를 입력하세요.` : "");
+              }
+              setOffset(0);
+            }} />
+            {groupNote && <p role="status" className="my-2 text-13 text-ink-3">{groupNote}</p>}
+            </>
           )}
           <Panel title="Data Flow">
             {!list && (

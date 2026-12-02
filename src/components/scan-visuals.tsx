@@ -81,7 +81,10 @@ export function Sankey({ links, onNode, width = 900 }: { links: SankeyLink[]; on
       </g>
     );
   };
+  // 각 열은 가장 큰 10개 묶음만 그린다. 그리지 못한 연결은 숨기지 않고 개수를 알린다.
+  const dropped = links.filter((l) => { const c = l.col ?? 0; return !columns[c].get(l.from) || !columns[c + 1].get(l.to); }).length;
   return (
+    <>
     <svg viewBox={`0 0 ${width} ${H}`} role="img" aria-label={`흐름 Sankey: ${[...columns[0].keys()].join(", ")} → … → ${[...columns[cols - 1].keys()].join(", ")}`} className="h-auto w-full max-w-full">
       <defs>
         <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#F8FAFC" /><rect width="4" height="8" fill="#E2E8F0" /></pattern>
@@ -99,6 +102,8 @@ export function Sankey({ links, onNode, width = 900 }: { links: SankeyLink[]; on
       })}
       {columns.flatMap((m, c) => [...m].map(([n, b]) => node(n, b, c)))}
     </svg>
+    {dropped > 0 && <p role="status" className="mt-2 text-13 text-ink-3">묶음이 많아 각 열의 상위 10개만 그렸습니다. 그리지 않은 연결 {dropped}개는 "표로 보기"에서 확인할 수 있습니다.</p>}
+    </>
   );
 }
 
