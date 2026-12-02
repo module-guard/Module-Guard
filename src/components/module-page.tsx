@@ -21,7 +21,7 @@ import { TrustExplorer } from "./trust-explorer";
 import { Alert } from "./ui/alert";
 import { buttonVariants } from "./ui/button";
 import { Card, StatTile } from "./ui/card";
-import { SeverityDonut, SeverityStackBar, type Counts } from "./ui/charts";
+import { SeverityDonut, SeverityStackBar, sevColors, sevLabels, type Counts } from "./ui/charts";
 import { Drawer } from "./ui/drawer";
 import { Segmented } from "./ui/segmented";
 import { EmptyState } from "./ui/states";
@@ -181,7 +181,7 @@ function Security({ base, version }: { base: string; version: Version }) {
           <h2 className="text-24 font-bold">보안</h2>
           <p className="mt-1 text-14 text-ink-2">본체 탐지를 한눈에 보고, 규칙·파일 근거는 검사 상세에서 탐색합니다.</p>
         </div>
-        <Link href={`${base}/scans/${scan.id}`} className={buttonVariants()}>검사 상세 열기</Link>
+        <Link href={`${base}/scans/${scan.id}`} className={`${buttonVariants()} max-sm:w-full`}>검사 상세 열기</Link>
       </div>
       <SecurityBadge
         criticalRules={version.critical_rules}
@@ -208,8 +208,14 @@ function Security({ base, version }: { base: string; version: Version }) {
         title={<>위험도 분포 <span className="ml-1 text-13 font-normal tabular-nums text-ink-3">탐지 {s.total}</span></>}
         desc={`Critical ${s.critical}건과 High ${s.high}건이 본체에서 탐지됐습니다 · 미분류는 비율 계산에서 빠지지 않고 빗금 구간으로 따로 표시합니다`}
       >
-        <SeverityDonut counts={counts(s)} total={s.total} />
-        <SeverityStackBar counts={counts(s)} className="mt-4" />
+        <div className="max-sm:hidden"><SeverityDonut counts={counts(s)} total={s.total} /></div>
+        <SeverityStackBar counts={counts(s)} className="mt-4 max-sm:mt-0" />
+        {/* 모바일(bRQ0H 시트): 도넛 대신 누적 막대 한 줄 + 줄바꿈되는 범례 */}
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-13 sm:hidden" aria-label="심각도 범례">
+          {(Object.keys(sevColors) as (keyof typeof sevColors)[]).map((k) => (
+            <li key={k} className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-sm" style={{ background: sevColors[k] }} aria-hidden />{sevLabels[k]} <strong className="tabular-nums">{counts(s)[k]}</strong></li>
+          ))}
+        </ul>
         <ExampleNote summary={scan.scope_summary} />
       </Card>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -259,8 +265,10 @@ function Versions({ base, detail }: { base: string; detail: Detail }) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
       <Segmented label="버전 보기 방식" value={table ? "table" : "chart"} onChange={(v) => setTable(v === "table")} options={[{ value: "chart", label: "차트" }, { value: "table", label: "표로 보기" }]} />
-      {detail.versions.length === 1 && <p className="text-13 text-ink-3">버전이 1개뿐이라 추이는 두 번째 버전이 등록되면 나타납니다.</p>}
       </div>
+      {detail.versions.length === 1 && (
+        <EmptyState title="큰 차트 대신 요약을 보여 줍니다" desc="버전이 1개뿐입니다. 버전이 하나 더 등록되면 추이가 나타납니다." />
+      )}
       <div role="group" aria-label="심각도 범례" className="flex flex-wrap gap-4 text-13 text-ink-2">
         {["Critical", "High", "Medium", "Low", "Info", "미분류"].map((l, i) => (
           <span key={l} className="flex items-center gap-1.5"><i className={`h-3 w-3 rounded-sm ${i === 5 ? "hatch" : ""}`} style={i === 5 ? undefined : { background: ["#DC2626", "#EA580C", "#D97706", "#2563EB", "#64748B"][i] }} />{l}</span>
@@ -366,6 +374,9 @@ export function ModulePage({ owner, name }: { owner: string; name: string }) {
     versions: d.versions.length,
   };
   const trailing = "text-13 text-ink-3";
+  // 디자인(aX10M): 모바일 사용하기 탭은 입력에 집중하도록 머리의 버튼·메타를 접는다.
+  // 탭 이동과 무결성 확인(사용하기 패널의 다운로드 검증 Alert)은 남긴다.
+  const focusUse = group === "use" || group === "security" ? "max-sm:hidden" : "";
   return (
     <div className="page-enter">
       <nav aria-label="경로" className="mb-4 flex items-center gap-2 text-13 text-ink-3 max-sm:hidden">
@@ -399,7 +410,7 @@ export function ModulePage({ owner, name }: { owner: string; name: string }) {
           </div>
           {d.description && <p className="mt-2 max-w-3xl text-14 text-ink-2">{d.description}</p>}
         </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <div className={`flex w-full flex-wrap items-center gap-2 sm:w-auto ${focusUse}`}>
           {v?.state === "STORED" && (
             <Link href={href("use")} className={`${buttonVariants()} max-sm:w-full`}>
               <Code2 aria-hidden /> 사용하기
@@ -414,7 +425,7 @@ export function ModulePage({ owner, name }: { owner: string; name: string }) {
           )}
         </div>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-13 text-ink-3">
+      <div className={`mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-13 text-ink-3 ${focusUse}`}>
         {v && <IntegrityChip info={v.integrity} fileCount={v.file_count} onClick={() => setDrawer(true)} />}
         {v && (
           <span className="inline-flex h-ctl-sm items-center rounded-full border border-brand px-3 font-semibold text-brand-text">
