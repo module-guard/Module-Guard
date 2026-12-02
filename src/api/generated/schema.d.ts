@@ -891,6 +891,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scans/{scan_id}/graph/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Graph Groups
+         * @description Entity counts per kind (resource type, variables, outputs, modules, providers...)
+         *     and the dependency edges entering and leaving each kind. Aggregated in the database.
+         */
+        get: operations["get_graph_groups_api_scans__scan_id__graph_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scans/{scan_id}/graph/neighborhood": {
         parameters: {
             query?: never;
@@ -937,6 +958,28 @@ export interface paths {
         };
         /** Risk Paths */
         get: operations["risk_paths_api_scans__scan_id__risk_paths_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scans/{scan_id}/source-excerpt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Source Excerpt
+         * @description Lines of the scan's own stored source, by file and line or by entity address.
+         *
+         *     Never returns generated or example code: if the source is not available the reason says why.
+         */
+        get: operations["source_excerpt_api_scans__scan_id__source_excerpt_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1867,6 +1910,28 @@ export interface components {
             /** Severity */
             severity?: string | null;
         };
+        /** ExcerptLine */
+        ExcerptLine: {
+            /**
+             * Clipped
+             * @default false
+             */
+            clipped: boolean;
+            /**
+             * Highlighted
+             * @default false
+             */
+            highlighted: boolean;
+            /**
+             * Masked
+             * @default false
+             */
+            masked: boolean;
+            /** Number */
+            number: number;
+            /** Text */
+            text: string;
+        };
         /** ExcludedFile */
         ExcludedFile: {
             /** Path */
@@ -2161,6 +2226,52 @@ export interface components {
             target_address: string | null;
             /** Type */
             type: string;
+        };
+        /**
+         * GraphGroup
+         * @description Entities of one kind: all resources of one type, all variables, all outputs, and so on.
+         */
+        GraphGroup: {
+            /** Entity Type */
+            entity_type: string;
+            /** Incoming Edges */
+            incoming_edges: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Node Count */
+            node_count: number;
+            /** Outgoing Edges */
+            outgoing_edges: number;
+            /** Resource Type */
+            resource_type?: string | null;
+        };
+        /**
+         * GraphGroupsResponse
+         * @description Counts only: the groups of a scan's dependency graph, largest first.
+         */
+        GraphGroupsResponse: {
+            /** Group Count */
+            group_count: number;
+            /** Groups */
+            groups: components["schemas"]["GraphGroup"][];
+            /**
+             * Omitted Groups
+             * @default 0
+             */
+            omitted_groups: number;
+            /**
+             * Omitted Nodes
+             * @default 0
+             */
+            omitted_nodes: number;
+            /** Total Edges */
+            total_edges: number;
+            /** Total Nodes */
+            total_nodes: number;
+            /** Unresolved Edges */
+            unresolved_edges: number;
         };
         /** GraphNeighborhoodResponse */
         GraphNeighborhoodResponse: {
@@ -3247,6 +3358,44 @@ export interface components {
          * @enum {string}
          */
         Severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "INFO" | "UNKNOWN";
+        /** SourceExcerpt */
+        SourceExcerpt: {
+            /** Address */
+            address?: string | null;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** End Line */
+            end_line?: number | null;
+            /** File */
+            file?: string | null;
+            /** Highlight End */
+            highlight_end?: number | null;
+            /** Highlight Start */
+            highlight_start?: number | null;
+            /** Lines */
+            lines?: components["schemas"]["ExcerptLine"][];
+            /** Reason */
+            reason?: ("no_location" | "entity_not_found" | "no_snapshot" | "integrity_mismatch" | "integrity_unverified" | "snapshot_unreadable" | "file_not_in_snapshot" | "file_too_large" | "not_text" | "line_out_of_range") | null;
+            /**
+             * Scan Id
+             * Format: uuid
+             */
+            scan_id: string;
+            /** Start Line */
+            start_line?: number | null;
+            /** Total Lines */
+            total_lines?: number | null;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+            /** Version */
+            version?: string | null;
+        };
         /**
          * SourceType
          * @enum {string}
@@ -5459,6 +5608,39 @@ export interface operations {
             };
         };
     };
+    get_graph_groups_api_scans__scan_id__graph_groups_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphGroupsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_graph_neighborhood_api_scans__scan_id__graph_neighborhood_get: {
         parameters: {
             query: {
@@ -5555,6 +5737,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RiskPaths"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    source_excerpt_api_scans__scan_id__source_excerpt_get: {
+        parameters: {
+            query?: {
+                file?: string | null;
+                line?: number | null;
+                end_line?: number | null;
+                address?: string | null;
+                context?: number;
+            };
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceExcerpt"];
                 };
             };
             /** @description Validation Error */

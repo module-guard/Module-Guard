@@ -1837,6 +1837,39 @@
         "title": "EvidenceLocation",
         "type": "object"
       },
+      "ExcerptLine": {
+        "properties": {
+          "clipped": {
+            "default": false,
+            "title": "Clipped",
+            "type": "boolean"
+          },
+          "highlighted": {
+            "default": false,
+            "title": "Highlighted",
+            "type": "boolean"
+          },
+          "masked": {
+            "default": false,
+            "title": "Masked",
+            "type": "boolean"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "text"
+        ],
+        "title": "ExcerptLine",
+        "type": "object"
+      },
       "ExcludedFile": {
         "properties": {
           "path": {
@@ -2526,6 +2559,103 @@
           "metadata"
         ],
         "title": "GraphEdgeResponse",
+        "type": "object"
+      },
+      "GraphGroup": {
+        "description": "Entities of one kind: all resources of one type, all variables, all outputs, and so on.",
+        "properties": {
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "incoming_edges": {
+            "title": "Incoming Edges",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "node_count": {
+            "title": "Node Count",
+            "type": "integer"
+          },
+          "outgoing_edges": {
+            "title": "Outgoing Edges",
+            "type": "integer"
+          },
+          "resource_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Type"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "entity_type",
+          "node_count",
+          "outgoing_edges",
+          "incoming_edges"
+        ],
+        "title": "GraphGroup",
+        "type": "object"
+      },
+      "GraphGroupsResponse": {
+        "description": "Counts only: the groups of a scan's dependency graph, largest first.",
+        "properties": {
+          "group_count": {
+            "title": "Group Count",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GraphGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "omitted_groups": {
+            "default": 0,
+            "title": "Omitted Groups",
+            "type": "integer"
+          },
+          "omitted_nodes": {
+            "default": 0,
+            "title": "Omitted Nodes",
+            "type": "integer"
+          },
+          "total_edges": {
+            "title": "Total Edges",
+            "type": "integer"
+          },
+          "total_nodes": {
+            "title": "Total Nodes",
+            "type": "integer"
+          },
+          "unresolved_edges": {
+            "title": "Unresolved Edges",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_nodes",
+          "total_edges",
+          "unresolved_edges",
+          "group_count",
+          "groups"
+        ],
+        "title": "GraphGroupsResponse",
         "type": "object"
       },
       "GraphNeighborhoodResponse": {
@@ -5553,6 +5683,148 @@
         ],
         "title": "Severity",
         "type": "string"
+      },
+      "SourceExcerpt": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "available": {
+            "default": false,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "end_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Line"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "highlight_end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highlight End"
+          },
+          "highlight_start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highlight Start"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ExcerptLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_location",
+                  "entity_not_found",
+                  "no_snapshot",
+                  "integrity_mismatch",
+                  "integrity_unverified",
+                  "snapshot_unreadable",
+                  "file_not_in_snapshot",
+                  "file_too_large",
+                  "not_text",
+                  "line_out_of_range"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "scan_id": {
+            "format": "uuid",
+            "title": "Scan Id",
+            "type": "string"
+          },
+          "start_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Line"
+          },
+          "total_lines": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Lines"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "scan_id"
+        ],
+        "title": "SourceExcerpt",
+        "type": "object"
       },
       "SourceType": {
         "enum": [
@@ -10233,6 +10505,62 @@
         ]
       }
     },
+    "/api/scans/{scan_id}/graph/groups": {
+      "get": {
+        "description": "Entity counts per kind (resource type, variables, outputs, modules, providers...)\nand the dependency edges entering and leaving each kind. Aggregated in the database.",
+        "operationId": "get_graph_groups_api_scans__scan_id__graph_groups_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphGroupsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Graph Groups",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
     "/api/scans/{scan_id}/graph/neighborhood": {
       "get": {
         "operationId": "get_graph_neighborhood_api_scans__scan_id__graph_neighborhood_get",
@@ -10510,6 +10838,132 @@
         "summary": "Risk Paths",
         "tags": [
           "risk-paths"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/source-excerpt": {
+      "get": {
+        "description": "Lines of the scan's own stored source, by file and line or by entity address.\n\nNever returns generated or example code: if the source is not available the reason says why.",
+        "operationId": "source_excerpt_api_scans__scan_id__source_excerpt_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "file",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "File"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10000000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Line"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_line",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10000000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Line"
+            }
+          },
+          {
+            "in": "query",
+            "name": "address",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Address"
+            }
+          },
+          {
+            "in": "query",
+            "name": "context",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "maximum": 10,
+              "minimum": 0,
+              "title": "Context",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceExcerpt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Source Excerpt",
+        "tags": [
+          "findings"
         ]
       }
     },
