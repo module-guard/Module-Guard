@@ -492,6 +492,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/repositories/{owner}/{name}/lineage/diff/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lineage Diff Content
+         * @description Line diff of one changed file against the parent version, from the stored sources.
+         *
+         *     Only files that GET .../lineage/diff lists as changed can be diffed; when a side's source is
+         *     not available the reason is returned and no content is generated.
+         */
+        get: operations["lineage_diff_content_api_repositories__owner___name__lineage_diff_content_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/repositories/{owner}/{name}/lineage/graph": {
         parameters: {
             query?: never;
@@ -836,6 +859,27 @@ export interface paths {
          *     the most frequent rules and files, and a rule x file count for the shown ones.
          */
         get: operations["findings_summary_api_scans__scan_id__findings_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scans/{scan_id}/flow-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Flow Summary
+         * @description Sankey bands (source group -> entity -> next group) over every flow matching the same
+         *     filters as /flows. Named apart from /flows/{entity_address}, which would capture a sub-path.
+         */
+        get: operations["flow_summary_api_scans__scan_id__flow_summary_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1517,6 +1561,24 @@ export interface components {
              */
             kind: "resource" | "edge" | "finding";
         };
+        /**
+         * ChangeCount
+         * @description One `counts` entry with its key already split, so a client never parses the string.
+         */
+        ChangeCount: {
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "added" | "removed" | "modified" | "unchanged" | "uncertain";
+            /** Count */
+            count: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "resource" | "edge" | "finding";
+        };
         /** CheckpointInfo */
         CheckpointInfo: {
             /**
@@ -1705,6 +1767,38 @@ export interface components {
             modules: components["schemas"]["ModuleDependency"][];
             /** Providers */
             providers: components["schemas"]["ProviderDependency"][];
+        };
+        /** DiffHunk */
+        DiffHunk: {
+            /** Lines */
+            lines?: components["schemas"]["DiffLine"][];
+            /** New Lines */
+            new_lines: number;
+            /** New Start */
+            new_start: number;
+            /** Old Lines */
+            old_lines: number;
+            /** Old Start */
+            old_start: number;
+        };
+        /** DiffLine */
+        DiffLine: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "context" | "add" | "del";
+            /**
+             * Masked
+             * @default false
+             */
+            masked: boolean;
+            /** New Number */
+            new_number?: number | null;
+            /** Old Number */
+            old_number?: number | null;
+            /** Text */
+            text: string;
         };
         /** DynamicEnvironment */
         DynamicEnvironment: {
@@ -2127,6 +2221,29 @@ export interface components {
              */
             unknown: number;
         };
+        /**
+         * FlowChainSummary
+         * @description Two-step chains joined on entity address, computed on the server for every matching flow.
+         */
+        FlowChainSummary: {
+            /** Analyzed Flows */
+            analyzed_flows: number;
+            /** Groups */
+            groups?: components["schemas"]["FlowGroup"][];
+            /** Links */
+            links?: components["schemas"]["FlowLink"][];
+            /** Summary */
+            summary?: {
+                [key: string]: number;
+            };
+            /** Total Flows */
+            total_flows: number;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
         /** FlowEdgeResponse */
         FlowEdgeResponse: {
             /** Expression */
@@ -2146,6 +2263,42 @@ export interface components {
             target: string;
             /** Type */
             type: string;
+        };
+        /**
+         * FlowGroup
+         * @description The node addresses behind one Sankey group, so a click can be turned into an exact filter.
+         */
+        FlowGroup: {
+            /** Address Count */
+            address_count: number;
+            /** Addresses */
+            addresses?: string[];
+            /** Label */
+            label: string;
+        };
+        /**
+         * FlowLink
+         * @description One band of the data-flow Sankey: `value` real flow paths from `source` to `target`.
+         *
+         *     col 0: source group -> the group of the entity the flow reaches ("via");
+         *     col 1: that entity group -> the group the flow continues to, or "여기서 끝" when nothing
+         *     continues, or the opaque group when the flow leaves the analysed code.
+         */
+        FlowLink: {
+            /** Col */
+            col: number;
+            /**
+             * Kind
+             * @default normal
+             * @enum {string}
+             */
+            kind: "normal" | "source" | "opaque";
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Value */
+            value: number;
         };
         /** FlowNode */
         FlowNode: {
@@ -2515,6 +2668,12 @@ export interface components {
             snapshot_sha256?: string | null;
             /** Source Commit Sha */
             source_commit_sha?: string | null;
+            /**
+             * Source Commit Status
+             * @default NOT_RECORDED
+             * @enum {string}
+             */
+            source_commit_status: "PRESENT" | "NOT_APPLICABLE" | "NOT_RECORDED";
             /** Source Url */
             source_url?: string | null;
             /** Source Version */
@@ -2549,6 +2708,39 @@ export interface components {
             scope_summary?: components["schemas"]["ScopeSummary"] | null;
             status: components["schemas"]["ScanStatus"];
             summary: components["schemas"]["FindingSummary"];
+        };
+        /** LineageContentDiff */
+        LineageContentDiff: {
+            /**
+             * Additions
+             * @default 0
+             */
+            additions: number;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Change */
+            change?: ("ADDED" | "REMOVED" | "MODIFIED") | null;
+            /**
+             * Deletions
+             * @default 0
+             */
+            deletions: number;
+            /** Hunks */
+            hunks?: components["schemas"]["DiffHunk"][];
+            parent?: components["schemas"]["LineageRef"] | null;
+            /** Path */
+            path: string;
+            /** Reason */
+            reason?: ("NO_VISIBLE_PARENT" | "MISSING_MANIFEST" | "FORMAT_MISMATCH" | "NOT_CHANGED" | "SOURCE_UNAVAILABLE" | "SOURCE_MISMATCH" | "FILE_TOO_LARGE" | "NOT_TEXT") | null;
+            ref: components["schemas"]["LineageRef"];
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
         };
         /** LineageDiff */
         LineageDiff: {
@@ -3724,6 +3916,8 @@ export interface components {
              * @default false
              */
             comparable: boolean;
+            /** Count Items */
+            count_items?: components["schemas"]["ChangeCount"][];
             /** Counts */
             counts?: {
                 [key: string]: number;
@@ -4839,6 +5033,41 @@ export interface operations {
             };
         };
     };
+    lineage_diff_content_api_repositories__owner___name__lineage_diff_content_get: {
+        parameters: {
+            query: {
+                path: string;
+                version?: string | null;
+            };
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineageContentDiff"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lineage_graph_api_repositories__owner___name__lineage_graph_get: {
         parameters: {
             query?: {
@@ -5584,6 +5813,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FindingAggregate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    flow_summary_api_scans__scan_id__flow_summary_get: {
+        parameters: {
+            query?: {
+                source?: string | null;
+                target?: string | null;
+                edge_type?: string | null;
+                entity_type?: components["schemas"]["EntityType"] | null;
+            };
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowChainSummary"];
                 };
             };
             /** @description Validation Error */

@@ -836,6 +836,42 @@
         "title": "Change",
         "type": "object"
       },
+      "ChangeCount": {
+        "description": "One `counts` entry with its key already split, so a client never parses the string.",
+        "properties": {
+          "change": {
+            "enum": [
+              "added",
+              "removed",
+              "modified",
+              "unchanged",
+              "uncertain"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "resource",
+              "edge",
+              "finding"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "change",
+          "count"
+        ],
+        "title": "ChangeCount",
+        "type": "object"
+      },
       "CheckpointInfo": {
         "properties": {
           "created_at": {
@@ -1195,6 +1231,91 @@
           "providers"
         ],
         "title": "DependencyResponse",
+        "type": "object"
+      },
+      "DiffHunk": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/DiffLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "new_lines": {
+            "title": "New Lines",
+            "type": "integer"
+          },
+          "new_start": {
+            "title": "New Start",
+            "type": "integer"
+          },
+          "old_lines": {
+            "title": "Old Lines",
+            "type": "integer"
+          },
+          "old_start": {
+            "title": "Old Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "old_start",
+          "old_lines",
+          "new_start",
+          "new_lines"
+        ],
+        "title": "DiffHunk",
+        "type": "object"
+      },
+      "DiffLine": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "context",
+              "add",
+              "del"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "masked": {
+            "default": false,
+            "title": "Masked",
+            "type": "boolean"
+          },
+          "new_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Number"
+          },
+          "old_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "DiffLine",
         "type": "object"
       },
       "DynamicEnvironment": {
@@ -2256,6 +2377,51 @@
         "title": "FindingSummary",
         "type": "object"
       },
+      "FlowChainSummary": {
+        "description": "Two-step chains joined on entity address, computed on the server for every matching flow.",
+        "properties": {
+          "analyzed_flows": {
+            "title": "Analyzed Flows",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/FlowGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/FlowLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Summary",
+            "type": "object"
+          },
+          "total_flows": {
+            "title": "Total Flows",
+            "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "total_flows",
+          "analyzed_flows"
+        ],
+        "title": "FlowChainSummary",
+        "type": "object"
+      },
       "FlowEdgeResponse": {
         "properties": {
           "expression": {
@@ -2299,6 +2465,71 @@
           "type"
         ],
         "title": "FlowEdgeResponse",
+        "type": "object"
+      },
+      "FlowGroup": {
+        "description": "The node addresses behind one Sankey group, so a click can be turned into an exact filter.",
+        "properties": {
+          "address_count": {
+            "title": "Address Count",
+            "type": "integer"
+          },
+          "addresses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Addresses",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "address_count"
+        ],
+        "title": "FlowGroup",
+        "type": "object"
+      },
+      "FlowLink": {
+        "description": "One band of the data-flow Sankey: `value` real flow paths from `source` to `target`.\n\ncol 0: source group -> the group of the entity the flow reaches (\"via\");\ncol 1: that entity group -> the group the flow continues to, or \"\uc5ec\uae30\uc11c \ub05d\" when nothing\ncontinues, or the opaque group when the flow leaves the analysed code.",
+        "properties": {
+          "col": {
+            "title": "Col",
+            "type": "integer"
+          },
+          "kind": {
+            "default": "normal",
+            "enum": [
+              "normal",
+              "source",
+              "opaque"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "col",
+          "source",
+          "target",
+          "value"
+        ],
+        "title": "FlowLink",
         "type": "object"
       },
       "FlowNode": {
@@ -3233,6 +3464,16 @@
             ],
             "title": "Source Commit Sha"
           },
+          "source_commit_status": {
+            "default": "NOT_RECORDED",
+            "enum": [
+              "PRESENT",
+              "NOT_APPLICABLE",
+              "NOT_RECORDED"
+            ],
+            "title": "Source Commit Status",
+            "type": "string"
+          },
           "source_url": {
             "anyOf": [
               {
@@ -3352,6 +3593,97 @@
           "finished_at"
         ],
         "title": "LatestScanSummary",
+        "type": "object"
+      },
+      "LineageContentDiff": {
+        "properties": {
+          "additions": {
+            "default": 0,
+            "title": "Additions",
+            "type": "integer"
+          },
+          "available": {
+            "default": false,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ADDED",
+                  "REMOVED",
+                  "MODIFIED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "deletions": {
+            "default": 0,
+            "title": "Deletions",
+            "type": "integer"
+          },
+          "hunks": {
+            "items": {
+              "$ref": "#/components/schemas/DiffHunk"
+            },
+            "title": "Hunks",
+            "type": "array"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineageRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "NO_VISIBLE_PARENT",
+                  "MISSING_MANIFEST",
+                  "FORMAT_MISMATCH",
+                  "NOT_CHANGED",
+                  "SOURCE_UNAVAILABLE",
+                  "SOURCE_MISMATCH",
+                  "FILE_TOO_LARGE",
+                  "NOT_TEXT"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "ref": {
+            "$ref": "#/components/schemas/LineageRef"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ref",
+          "path"
+        ],
+        "title": "LineageContentDiff",
         "type": "object"
       },
       "LineageDiff": {
@@ -6667,6 +6999,13 @@
             "title": "Comparable",
             "type": "boolean"
           },
+          "count_items": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeCount"
+            },
+            "title": "Count Items",
+            "type": "array"
+          },
           "counts": {
             "additionalProperties": {
               "type": "integer"
@@ -8828,6 +9167,86 @@
         ]
       }
     },
+    "/api/repositories/{owner}/{name}/lineage/diff/content": {
+      "get": {
+        "description": "Line diff of one changed file against the parent version, from the stored sources.\n\nOnly files that GET .../lineage/diff lists as changed can be diffed; when a side's source is\nnot available the reason is returned and no content is generated.",
+        "operationId": "lineage_diff_content_api_repositories__owner___name__lineage_diff_content_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineageContentDiff"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lineage Diff Content",
+        "tags": [
+          "lineage"
+        ]
+      }
+    },
     "/api/repositories/{owner}/{name}/lineage/graph": {
       "get": {
         "operationId": "lineage_graph_api_repositories__owner___name__lineage_graph_get",
@@ -10504,6 +10923,117 @@
         "summary": "Findings Summary",
         "tags": [
           "findings"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/flow-summary": {
+      "get": {
+        "description": "Sankey bands (source group -> entity -> next group) over every flow matching the same\nfilters as /flows. Named apart from /flows/{entity_address}, which would capture a sub-path.",
+        "operationId": "flow_summary_api_scans__scan_id__flow_summary_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target"
+            }
+          },
+          {
+            "in": "query",
+            "name": "edge_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Edge Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/EntityType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowChainSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Flow Summary",
+        "tags": [
+          "data-flow"
         ]
       }
     },
