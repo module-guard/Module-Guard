@@ -5,6 +5,7 @@ import { useApi } from "@/api/hooks";
 import type { components } from "@/api/generated/schema";
 import { GraphCanvas } from "./graph/graph-canvas";
 import { State } from "./live-shared";
+import { CodeEvidence } from "./code-evidence";
 import { buttonVariants } from "./ui/button";
 export function RiskPaths({ id }: { id: string }) {
   const [severity, setSeverity] = useState<components["schemas"]["Severity"]>(),
@@ -143,6 +144,14 @@ export function RiskPaths({ id }: { id: string }) {
                 <p>리소스: {chosen.location.address}</p>
                 <p>권장 조치 근거: {chosen.recommendation ?? "기록 없음"}</p>
                 {chosen.truncated && <p>주변 연결 표시 상한에 도달했습니다.</p>}
+                <div className="mt-3">
+                  <CodeEvidence
+                    key={chosen.finding_id}
+                    scanId={id}
+                    target={{ file: chosen.location.file, line: chosen.location.line, address: chosen.location.address }}
+                    steps={(chosen.nodes ?? []) as { address?: string }[]}
+                  />
+                </div>
               </aside>
               <ul aria-label="위험 연결 표 대체 보기" className="space-y-1 text-13 text-ink-2">
                 {chosen.edges?.map((e) => (

@@ -5,18 +5,22 @@ import { Time } from "./live-shared";
 import { SecurityBadge } from "./security-badge";
 export type Card = components["schemas"]["RepositoryCard"];
 
-/** 막대에는 API가 주는 Critical·High 규칙 종류 수만 그린다(Medium/Low는 카드 API에 없다). */
-function SeverityStackBar({ critical, high }: { critical: number; high: number }) {
-  const total = critical + high;
+/**
+ * 막대에는 규칙 종류 수(Critical·High·Medium·Low)를 그린다. Medium/Low는 완료된 검사에서만 알려지므로
+ * (null이면 모른다) 모를 때는 Critical·High만 그리고, 0과 구별한다.
+ */
+function SeverityStackBar({ critical, high, medium, low }: { critical: number; high: number; medium: number | null; low: number | null }) {
+  const m = medium ?? 0;
+  const l = low ?? 0;
+  const total = critical + high + m + l;
   if (!total) return null;
+  const label = `Critical ${critical}종, High ${high}종${medium != null ? `, Medium ${m}종, Low ${l}종` : ""}`;
   return (
-    <div
-      role="img"
-      aria-label={`Critical ${critical}종, High ${high}종`}
-      className="flex h-2 w-4/5 overflow-hidden rounded-full bg-line"
-    >
+    <div role="img" aria-label={label} className="flex h-2 w-4/5 overflow-hidden rounded-full bg-line">
       {critical > 0 && <span className="bg-sev-critical" style={{ flex: critical }} />}
       {high > 0 && <span className="bg-sev-high" style={{ flex: high }} />}
+      {m > 0 && <span className="bg-sev-medium" style={{ flex: m }} />}
+      {l > 0 && <span className="bg-sev-low" style={{ flex: l }} />}
     </div>
   );
 }
@@ -28,14 +32,15 @@ function caption(card: Card) {
     if (card.state === "PENDING") return "검사가 끝나면 등록됩니다";
     return "아직 검사하지 않았습니다";
   }
+  const minor = b.medium_rules != null && b.low_rules != null ? ` · Medium ${b.medium_rules}종 · Low ${b.low_rules}종` : "";
   if (!b.critical_rules && !b.high_rules) {
     // 배지와 같은 완료 여부 기준: 끝나지 않았거나 일부만 분석한 검사의 0건은 "없음"이 아니다.
     if (b.scan_status === "FAILED") return "검사에 실패해 결과가 확정되지 않았습니다 · 안전 보증 아님";
     if (b.scan_status && b.scan_status !== "COMPLETED") return "분석이 끝나면 결과가 확정됩니다 · 안전 보증 아님";
     if (b.partial_result) return "부분 분석 · 0건이 미분석 구간의 안전을 뜻하지 않습니다";
-    return "분석 범위 내 Critical·High 규칙 없음 · 안전 보증 아님";
+    return `분석 범위 내 Critical·High 규칙 없음${minor} · 안전 보증 아님`;
   }
-  return `Critical ${b.critical_rules}종 · High ${b.high_rules}종${b.unknown ? ` · 미분류 ${b.unknown}건` : ""} · 막대에서 제외`;
+  return `Critical ${b.critical_rules}종 · High ${b.high_rules}종${minor}${b.unknown ? ` · 미분류 ${b.unknown}건 · 막대에서 제외` : ""}`;
 }
 
 /** 탐색과 프로필이 같이 쓰는 모듈 카드. 배지 외의 카드 영역은 모듈 페이지로 이동한다. */
@@ -74,7 +79,7 @@ export function RepositoryCard({ card }: { card: Card }) {
       </div>
       <p className="truncate text-14 text-ink-2">{card.description || " "}</p>
       <div className="mt-auto flex flex-col gap-2">
-        <SeverityStackBar critical={b?.critical_rules ?? 0} high={b?.high_rules ?? 0} />
+        <SeverityStackBar critical={b?.critical_rules ?? 0} high={b?.high_rules ?? 0} medium={b?.medium_rules ?? null} low={b?.low_rules ?? null} />
         <p className="text-13 text-ink-3">{caption(card)}</p>
         {b?.scanned_at && (
           <p className="text-12 text-ink-3">

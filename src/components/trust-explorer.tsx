@@ -296,7 +296,7 @@ export function VersionCompare({
                 : "도구·규칙 조건이 다르거나 기록이 부족합니다."}
             </p>
           ))}
-          <DivergingCounts counts={r.data.counts ?? {}} />
+          <DivergingCounts counts={r.data.counts ?? {}} items={r.data.count_items} />
           <GraphCanvas
             label="버전 변경 리소스"
             nodes={changes
@@ -357,9 +357,12 @@ export function VersionCompare({
 }
 const kindLabels: Record<string, string> = { resource: "리소스", edge: "연결", finding: "탐지" };
 /** counts 키 `kind:change`(예: resource:added)를 종류별로 나눠 삭제(왼쪽)·추가(오른쪽) 막대로 그린다. */
-function DivergingCounts({ counts }: { counts: Record<string, number> }) {
+function DivergingCounts({ counts, items }: { counts: Record<string, number>; items?: { kind: string; change: string; count: number }[] }) {
   const [table, setTable] = useState(false);
-  const rows = parseKindCounts(counts);
+  // 서버가 kind·change 를 나눠 준 값이 있으면 문자열을 파싱하지 않고 그대로 쓴다(없으면 옛 서버: 키를 첫 콜론에서 나눈다).
+  const rows = items?.length
+    ? items.reduce((m, i) => m.set(i.kind, { ...(m.get(i.kind) ?? {}), [i.change]: i.count }), new Map<string, Record<string, number>>())
+    : parseKindCounts(counts);
   if (!rows.size) return null;
   const max = Math.max(1, ...[...rows.values()].flatMap((r) => [r.added ?? 0, r.removed ?? 0]));
   return (

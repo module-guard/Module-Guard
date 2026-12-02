@@ -8,6 +8,7 @@ from app.schemas.social import (
     ForkCreated,
     ForkRequest,
     RepositoryCard,
+    RepositoryCount,
     StarState,
     UserProfile,
 )
@@ -29,11 +30,27 @@ def explore(
     search: Annotated[str | None, Query(max_length=256)] = None,
     provider: Annotated[str | None, Query(max_length=100)] = None,
     sort: Literal["popular", "recent", "name"] = "popular",
+    mirror: Literal["include", "exclude", "only"] = "include",
 ):
-    """Public repositories that have a stored version."""
+    """Public repositories that have a stored version.
+
+    `mirror` filters accounts that hold mirrors (include: all, exclude: no mirrors, only: mirrors).
+    """
     return request.app.state.social_service.explore(
-        _viewer(user), limit, offset, search, provider, sort
+        _viewer(user), limit, offset, search, provider, sort, mirror
     )
+
+
+@router.get("/repositories/count", response_model=RepositoryCount)
+def explore_count(
+    request: Request,
+    search: Annotated[str | None, Query(max_length=256)] = None,
+    provider: Annotated[str | None, Query(max_length=100)] = None,
+    mirror: Literal["include", "exclude", "only"] = "include",
+):
+    """Total for the same filters as GET /api/repositories, ignoring paging and sort."""
+    total = request.app.state.social_service.explore_count(search, provider, mirror)
+    return RepositoryCount(total=total)
 
 
 @router.get("/repository-providers", response_model=list[str])

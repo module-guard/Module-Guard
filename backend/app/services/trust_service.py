@@ -8,7 +8,14 @@ from app.attestations.signing import canonical
 from app.core.exceptions import ConflictError, NotFoundError
 from app.models import Finding, GraphEdge, ModuleVersion, ParsedEntity, Scan
 from app.models.common import utcnow
-from app.schemas.trust import Change, EvidenceLocation, TrustEvent, TrustTimeline, VersionComparison
+from app.schemas.trust import (
+    Change,
+    ChangeCount,
+    EvidenceLocation,
+    TrustEvent,
+    TrustTimeline,
+    VersionComparison,
+)
 from app.services.attestation_service import AttestationService, load_policy
 from app.services.social_service import find_visible_repository
 from app.storage.integrity import digest
@@ -136,6 +143,7 @@ def compare_versions(session, before, after, limit=50, offset=0):
                 after=new[1] if new else None,
             )
         )
+    counted = Counter(f"{c.kind}:{c.change}" for c in changes)
     return VersionComparison(
         before_version=before.id,
         after_version=after.id,
@@ -150,7 +158,11 @@ def compare_versions(session, before, after, limit=50, offset=0):
         changes=changes[offset : offset + limit],
         total=len(changes),
         next_offset=offset + limit if offset + limit < len(changes) else None,
-        counts=dict(Counter(f"{c.kind}:{c.change}" for c in changes)),
+        counts=dict(counted),
+        count_items=[
+            ChangeCount(kind=kind, change=change, count=n)
+            for (kind, change), n in sorted(Counter((c.kind, c.change) for c in changes).items())
+        ],
     )
 
 

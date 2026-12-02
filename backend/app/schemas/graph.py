@@ -94,3 +94,31 @@ class DependencyResponse(BaseModel):
     modules: list[ModuleDependency]
     providers: list[ProviderDependency]
     analysis: AnalysisSummary | None = None
+
+
+class GraphGroup(BaseModel):
+    """Entities of one kind: all resources of one type, all variables, all outputs, and so on."""
+
+    key: str
+    # "aws_subnet.*", "var.*", "output.*", "module.*", "data.aws_azs.*", "provider.*", ...
+    label: str
+    entity_type: str
+    resource_type: str | None = None
+    node_count: int
+    # Dependency edges leaving / entering a member of this group (flow edges excluded).
+    outgoing_edges: int
+    incoming_edges: int
+
+
+class GraphGroupsResponse(BaseModel):
+    """Counts only: the groups of a scan's dependency graph, largest first."""
+
+    total_nodes: int
+    total_edges: int
+    # Edges whose target is not a declared entity (kept out of every group's incoming count).
+    unresolved_edges: int
+    group_count: int
+    groups: list[GraphGroup]
+    # Groups beyond `limit`, so the sum of shown + omitted always equals the totals.
+    omitted_groups: int = 0
+    omitted_nodes: int = 0

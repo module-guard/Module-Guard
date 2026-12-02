@@ -17,10 +17,9 @@ import { Panel, State, Badge, Pager, FindingView, type Finding } from "./live-sh
 import { Heatmap, Notice } from "./scan-visuals";
 import { Segmented } from "./ui/segmented";
 import { EmptyState, Skeleton } from "./ui/states";
+import { CodeEvidence } from "./code-evidence";
 type Severity = components["schemas"]["Severity"];
 const path = (id: string) => ({ scan_id: id });
-const heatCap = 500;
-/** 히트맵은 모든 페이지를 모아 규칙 × 파일로 센다. API는 페이지당 50건이라 반복 호출하며, 상한이 있다. */
 /** 디자인 gjOYt "차트 상태 — 로딩": 제목 + 골격 카드. 완료되면 같은 자리를 실제 차트가 채운다. */
 function ChartLoading() {
   return (
@@ -36,40 +35,34 @@ function ChartLoading() {
   );
 }
 
-function FindingHeat({ id, scanner, scope, severity, ruleId, resourceType, onPick }: { id: string; scanner: "checkov" | "source_trust"; scope: "MODULE" | "EXAMPLE"; severity?: Severity; ruleId: string; resourceType: string; onPick: (rule: string) => void }) {
+type Aggregate = components["schemas"]["FindingAggregate"];
+/** 파일 칸 이름: 이름이 겹치지 않으면 파일 이름만, 겹치면 경로를 쓴다. */
+function fileLabels(paths: (string | null)[]) {
+  const base = (p: string | null) => (p ? p.split("/").pop()! : "(파일 없음)");
+  const dup = new Set(paths.map(base).filter((n, i, all) => all.indexOf(n) !== i));
+  return new Map(paths.map((p) => [p, dup.has(base(p)) && p ? p.replace(/^\//, "") : base(p)]));
+}
+
+function FindingHeat({ summary, onPick }: { summary: { data?: Aggregate; error?: string; retry?: () => void }; onPick: (rule: string) => void }) {
   const [table, setTable] = useState(false);
-  const r = useApi(
-    async (signal) => {
-      const all: Finding[] = [];
-      for (let offset = 0; offset < heatCap; offset += 50) {
-        const page = await unwrap(
-          api.GET("/api/scans/{scan_id}/findings", {
-            signal,
-            params: { path: path(id), query: { scanner, severity, scope, rule_id: ruleId || undefined, resource_type: resourceType || undefined, limit: 50, offset } },
-          }),
-        );
-        all.push(...page);
-        if (page.length < 50) return { all, complete: true };
-      }
-      return { all, complete: false };
-    },
-    `heat:${id}:${scanner}:${scope}:${severity}:${ruleId}:${resourceType}`,
-  );
-  if (!r.data) return r.error ? <State {...r} /> : <ChartLoading />;
-  const { all, complete } = r.data;
-  if (!all.length) return null;
-  const file = (f: Finding) => (f.file_path || "(파일 없음)").split("/").pop()!;
-  const count = (key: (f: Finding) => string) => countBy(all, key);
-  const rules = count((f) => f.rule_id).slice(0, 8).map(([k]) => k);
-  const files = count(file).slice(0, 6).map(([k]) => k);
-  const cell = (rule: string, fl: string) => all.filter((f) => f.rule_id === rule && file(f) === fl).length;
-  const top = count((f) => f.rule_id)[0];
-  const topFiles = new Set(all.filter((f) => f.rule_id === top[0]).map(file)).size;
+  if (!summary.data) return summary.error ? <State {...summary} /> : <ChartLoading />;
+  const d = summary.data;
+  if (!d.total) return null;
+  const rules = (d.rules ?? []).slice(0, 8);
+  const files = (d.files ?? []).slice(0, 6);
+  if (!rules.length) return null;
+  const names = fileLabels(files.map((f) => f.file_path ?? null));
+  const cell = (rule: string, label: string) => {
+    const file = files.find((f) => names.get(f.file_path ?? null) === label);
+    return (d.cells ?? []).find((c) => c.rule_id === rule && (c.file_path ?? null) === (file?.file_path ?? null))?.count ?? 0;
+  };
+  const cols = files.map((f) => names.get(f.file_path ?? null)!);
+  const top = rules[0];
   return (
     <section aria-label="규칙 × 파일 히트맵" className="my-4 rounded-r10 border border-line bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-16 font-semibold">{top[0]}가 파일 {topFiles}곳에 {top[1]}건 몰려 있습니다</h2>
+          <h2 className="text-16 font-semibold">{top.rule_id}가 파일 {top.file_count}곳에 {top.count}건 몰려 있습니다</h2>
           <p className="mt-1 text-13 text-ink-3">규칙 × 파일 히트맵 · 칸을 누르면 해당 규칙의 탐지 목록으로 이동합니다</p>
         </div>
         <Segmented value={table ? "table" : "chart"} onChange={(v) => setTable(v === "table")} label="히트맵 보기 방식" options={[{ value: "chart", label: "차트" }, { value: "table", label: "표로 보기" }]} />
@@ -79,25 +72,26 @@ function FindingHeat({ id, scanner, scope, severity, ruleId, resourceType, onPic
           <table className="w-full text-13">
             <thead><tr><th className="py-2 text-left text-ink-3">규칙</th><th className="text-left text-ink-3">파일</th><th className="text-right text-ink-3">건수</th></tr></thead>
             <tbody>
-              {rules.flatMap((rule) => files.map((fl) => [rule, fl, cell(rule, fl)] as const)).filter(([, , n]) => n > 0).map(([rule, fl, n]) => (
+              {rules.flatMap((rule) => cols.map((fl) => [rule.rule_id, fl, cell(rule.rule_id, fl)] as const)).filter(([, , n]) => n > 0).map(([rule, fl, n]) => (
                 <tr key={rule + fl} className="border-t border-line"><td className="py-2 font-mono text-12">{rule}</td><td>{fl}</td><td className="text-right tabular-nums">{n}</td></tr>
               ))}
             </tbody>
           </table>
         ) : (
-          <Heatmap rows={rules} cols={files} cell={cell} onCell={(rule) => onPick(rule)} />
+          <Heatmap rows={rules.map((r) => r.rule_id)} cols={cols} cell={cell} onCell={(rule) => onPick(rule)} />
         )}
       </div>
       <div className="mt-4">
-        <Notice tone={complete ? "info" : "warning"} title={`집계 범위: 불러온 탐지 ${all.length}건${complete ? " (전체)" : ` · 처음 ${heatCap}건만 반영됨`}`}>
-          API가 페이지(50건)로 응답해 모든 페이지를 불러온 뒤 규칙 × 파일로 집계합니다. 위 {rules.length}개 규칙·{files.length}개 파일만 그립니다.
+        <Notice tone="info" title={`집계 범위: 탐지 ${d.total.toLocaleString("ko-KR")}건 전체`}>
+          서버가 이 조건의 모든 탐지를 센 값입니다. 위 {rules.length}개 규칙·{files.length}개 파일만 그립니다
+          {(d.omitted_rules ?? 0) > 0 || (d.omitted_files ?? 0) > 0 ? `(그 밖의 규칙 ${d.omitted_rules ?? 0}개·파일 ${d.omitted_files ?? 0}개는 목록에서 확인)` : ""}.
         </Notice>
       </div>
     </section>
   );
 }
 
-function RuleGroup({ rule, items, open }: { rule: string; items: Finding[]; open: boolean }) {
+function RuleGroup({ rule, items, open, total }: { rule: string; items: Finding[]; open: boolean; total?: { count: number; resource_count: number } }) {
   const first = items[0];
   const resources = new Set(items.map((f) => f.resource || f.file_path)).size;
   return (
@@ -107,7 +101,7 @@ function RuleGroup({ rule, items, open }: { rule: string; items: Finding[]; open
         <Badge value={first.severity} />
         <code className="text-13 text-ink-2">{rule}</code>
         <span className="min-w-0 flex-1 text-14 font-semibold">{first.title}</span>
-        <span className="text-13 text-ink-3">이 페이지: 리소스 {resources}개 · 탐지 {items.length}건</span>
+        <span className="text-13 text-ink-3">{total ? `리소스 ${total.resource_count}개 · 탐지 ${total.count}건 (이 페이지 ${items.length}건)` : `이 페이지: 리소스 ${resources}개 · 탐지 ${items.length}건`}</span>
       </summary>
       <div className="border-t border-line px-2">
         {items.map((f) => <FindingView key={f.id} finding={f} flat />)}
@@ -163,6 +157,20 @@ export function FindingsTab({
           ),
     `${id}:${scanner}:${severity}:${scope}:${offset}:${ruleId}:${resourceType}`,
   );
+  // 같은 조건의 전체 집계(서버). 히트맵·규칙 묶음 합계·페이지 총 개수가 모두 이 값을 쓴다.
+  const summary = useApi(
+    (s) =>
+      scanner === "correlation"
+        ? Promise.resolve(undefined)
+        : unwrap(
+            api.GET("/api/scans/{scan_id}/findings/summary", {
+              signal: s,
+              params: { path: path(id), query: { scanner, severity, scope, rule_id: ruleId || undefined, resource_type: resourceType || undefined, max_rules: 50, max_files: 6 } },
+            }),
+          ),
+    `summary:${id}:${scanner}:${severity}:${scope}:${ruleId}:${resourceType}`,
+  );
+  const totals = new Map((summary.data?.rules ?? []).map((x) => [x.rule_id, x]));
   const groups = scanner === "correlation" || !r.data ? [] : [...r.data.reduce((m, f) => m.set(f.rule_id, [...(m.get(f.rule_id) ?? []), f]), new Map<string, Finding[]>())];
   const field = "h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14 placeholder:text-ink-3 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30";
   return (
@@ -233,7 +241,7 @@ export function FindingsTab({
         </select>
       </div>
       {scanner !== "correlation" && (
-        <FindingHeat id={id} scanner={scanner} scope={scope} severity={severity} ruleId={ruleId} resourceType={resourceType} onPick={(rule) => { setRuleId(rule); setOffset(0); }} />
+        <FindingHeat summary={summary} onPick={(rule) => { setRuleId(rule); setOffset(0); }} />
       )}
       {!r.data ? (
         <State {...r} />
@@ -243,14 +251,14 @@ export function FindingsTab({
             ? r.data.map((f) => (
                 <FindingView key={f.id} finding={f} onOpen={() => setSelected(f.id)} />
               ))
-            : groups.map(([rule, items], i) => <RuleGroup key={rule} rule={rule} items={items} open={i === 0 || groups.length <= 5} />)}
+            : groups.map(([rule, items], i) => <RuleGroup key={rule} rule={rule} items={items} open={i === 0 || groups.length <= 5} total={totals.get(rule)} />)}
           {!r.data.length && (
             <EmptyState
               title={scanner === "correlation" ? "연결된 고위험 경로가 발견되지 않았습니다." : "탐지된 항목이 없습니다."}
               desc={scanner === "correlation" ? "개별 Checkov 또는 Source Trust 탐지가 존재하더라도 실제 데이터 흐름이나 dependency 근거가 없으면 상관 위험으로 생성하지 않습니다." : undefined}
             />
           )}
-          <Pager offset={offset} count={r.data.length} setOffset={setOffset} />
+          <Pager offset={offset} count={r.data.length} setOffset={setOffset} total={scanner === "correlation" ? undefined : summary.data?.total} />
         </>
       )}
       {selected && (
@@ -302,6 +310,14 @@ function CorrelationDetail({
             rule={r.data.finding.rule_id}
             metadata={{ ...r.data.finding.raw_data, ...r.data.evidence }}
           />
+          <div className="mt-4">
+            <CodeEvidence
+              key={findingId}
+              scanId={id}
+              target={{ file: r.data.finding.file_path, line: r.data.finding.line_start, end: r.data.finding.line_end, address: r.data.finding.resource }}
+              steps={r.data.attack_path as { address?: string }[]}
+            />
+          </div>
           <details className="mt-4">
             <summary>Evidence ID / 경로 메타데이터</summary>
             <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-all text-xs">
@@ -583,17 +599,21 @@ export function flowLinks(page: Pick<FlowPage, "nodes" | "edges">): SankeyLink[]
   }
   return [...m.values()];
 }
-function FlowSankey({ data, all, onLoadAll, onNode }: { data: FlowPage & { complete?: boolean }; all: boolean; onLoadAll: () => void; onNode: (g: string, side: "from" | "to") => void }) {
+type FlowChains = components["schemas"]["FlowChainSummary"];
+/** 서버가 전체 흐름에서 이어 붙인 띠. 서버 값이 없을 때(아직 배포되지 않은 서버)만 불러온 쪽 흐름에서 직접 계산한다. */
+function FlowSankey({ chains, fallback, onNode }: { chains?: FlowChains; fallback?: FlowPage; onNode: (g: string, side: "from" | "to") => void }) {
   const [table, setTable] = useState(false);
-  const links = flowLinks(data);
+  const links: SankeyLink[] = chains
+    ? (chains.links ?? []).map((l) => ({ from: l.source, to: l.target, value: l.value, kind: l.kind ?? "normal", col: l.col === 1 ? 1 : 0 }))
+    : flowLinks(fallback ?? { nodes: [], edges: [] });
   if (!links.length)
     return (
       <section aria-label="데이터 흐름 Sankey" className="my-4">
         <EmptyState title="이 조건의 흐름이 없습니다" desc="Source·Target·edge type 필터를 줄이거나 지워 보세요." />
       </section>
     );
-  const total = data.summary.total_flows ?? 0;
-  const loaded = data.edges.length;
+  const total = chains ? chains.total_flows : (fallback?.summary.total_flows ?? 0);
+  const loaded = chains ? chains.analyzed_flows : (fallback?.edges.length ?? 0);
   const partialRange = loaded < total;
   return (
     <section aria-label="데이터 흐름 Sankey" className="my-4 rounded-r10 border border-line bg-surface p-4">
@@ -618,10 +638,10 @@ function FlowSankey({ data, all, onLoadAll, onNode }: { data: FlowPage & { compl
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <Notice tone={partialRange ? "warning" : "info"} title={partialRange ? `집계 범위: 흐름 ${total}개 중 ${loaded}개만 반영됨` : `집계 범위: 흐름 ${total}개 전체`}>
+            {chains ? "서버가 이 조건의 모든 흐름을 이어 붙인 값입니다. " : "서버 집계를 받지 못해 불러온 흐름으로만 계산했습니다. "}
             한 흐름의 도착 엔티티에서 다음 흐름이 출발하는 실제 2단계 연결(entity_address로 이음)만 경유로 셉니다. 이어지는 흐름이 없으면 "여기서 끝"입니다. 불투명(opaque)·해석 불가(resolved=false)는 빗금 구간으로 남깁니다.
           </Notice>
         </div>
-        {partialRange && !all && <Button variant="secondary" onClick={onLoadAll}>전체 연결 불러오기</Button>}
       </div>
     </section>
   );
@@ -711,6 +731,17 @@ export function FlowsTab({
     },
     JSON.stringify([id, source, target, type, offset, all, list]),
   );
+  // 띠(Sankey)는 같은 조건의 모든 흐름을 서버가 이어 붙여 준다. 페이지를 모두 받아 합산하지 않는다.
+  const chains = useApi(
+    (s) =>
+      unwrap(
+        api.GET("/api/scans/{scan_id}/flow-summary", {
+          signal: s,
+          params: { path: path(id), query: { source: source || undefined, target: target || undefined, edge_type: type || undefined } },
+        }),
+      ),
+    JSON.stringify(["chains", id, source, target, type]),
+  );
   return (
     <>
       {partial && (
@@ -749,20 +780,30 @@ export function FlowsTab({
       </div>
       {view === "browse" ? (
         <>
-          {r.data && !list && (
+          {!list && (
             <>
-            <FlowSankey data={r.data} all={all} onLoadAll={() => setAll(true)} onNode={(g, side) => {
-              // 서버의 Source·Target 필터는 정확히 같은 주소만 거른다. 묶음에 주소가 하나일 때만 걸고, 여럿이면 안내만 한다.
-              const members = [...new Set((r.data?.nodes ?? []).filter((n) => groupOf(n.address) === g).map((n) => n.address))];
-              if (members.length === 1) {
-                setSource(side === "from" ? members[0] : "");
-                setTarget(side === "to" ? members[0] : "");
-                setGroupNote("");
-              } else {
-                setGroupNote(members.length > 1 ? `${g}에는 주소 ${members.length}개가 묶여 있어 하나의 필터로 걸 수 없습니다. Source·Target 검색에 주소를 입력하세요.` : "");
-              }
-              setOffset(0);
-            }} />
+            {!chains.data && !(chains.error && r.data) ? (
+              chains.error ? <State {...chains} /> : <ChartLoading />
+            ) : (
+              <FlowSankey
+                chains={chains.data}
+                fallback={r.data}
+                onNode={(g, side) => {
+                  // 서버의 Source·Target 필터는 정확히 같은 주소만 거른다. 묶음에 주소가 하나일 때만 걸고, 여럿이면 안내만 한다.
+                  const group = chains.data?.groups?.find((x) => x.label === g);
+                  const known = group ? group.address_count : [...new Set((r.data?.nodes ?? []).filter((n) => groupOf(n.address) === g).map((n) => n.address))].length;
+                  const only = group ? group.addresses?.[0] : (r.data?.nodes ?? []).find((n) => groupOf(n.address) === g)?.address;
+                  if (known === 1 && only) {
+                    setSource(side === "from" ? only : "");
+                    setTarget(side === "to" ? only : "");
+                    setGroupNote("");
+                  } else {
+                    setGroupNote(known > 1 ? `${g}에는 주소 ${known}개가 묶여 있어 하나의 필터로 걸 수 없습니다. Source·Target 검색에 주소를 입력하세요.` : "");
+                  }
+                  setOffset(0);
+                }}
+              />
+            )}
             {groupNote && <p role="status" className="my-2 text-13 text-ink-3">{groupNote}</p>}
             </>
           )}

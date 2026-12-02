@@ -313,7 +313,11 @@ def test_digests_cannot_be_used_to_look_anything_up(stack, sessions):
     for path in lineage_paths:
         for operation in spec["paths"][path].values():
             names = {p["name"] for p in operation.get("parameters", [])}
-            assert names <= {"owner", "name", "version", "direction", "limit", "offset"}
+            allowed = {"owner", "name", "version", "direction", "limit", "offset"}
+            # #67: the content diff names one changed FILE (a manifest path, never a digest or id).
+            if path.endswith("/lineage/diff/content"):
+                allowed |= {"path"}
+            assert names <= allowed
 
 
 def test_hidden_descendants_are_skipped_and_not_counted(stack, sessions):

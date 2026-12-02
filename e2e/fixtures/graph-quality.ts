@@ -265,7 +265,16 @@ export async function mockGraphQuality(page: Page, size: number) {
         paths: page,
         next_offset: offset + 20 < size ? offset + 20 : null,
       } satisfies Schema["RiskPaths"];
-    } else if (path.startsWith("/api/dynamic-demo/")) data = run;
+    } else if (path.endsWith("/source-excerpt"))
+      // #67: the code evidence panel asks for the cited lines; this mock scan has no stored source.
+      data = {
+        scan_id: scanId,
+        available: false,
+        reason: "no_snapshot",
+        lines: [],
+        truncated: false,
+      } satisfies Schema["SourceExcerpt"];
+    else if (path.startsWith("/api/dynamic-demo/")) data = run;
     else throw new Error(`Unexpected API request: ${path}`);
     await route.fulfill({
       json: data,

@@ -689,6 +689,28 @@
             "title": "High Rules",
             "type": "integer"
           },
+          "low_rules": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Rules"
+          },
+          "medium_rules": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medium Rules"
+          },
           "partial_result": {
             "default": false,
             "title": "Partial Result",
@@ -812,6 +834,42 @@
           "change"
         ],
         "title": "Change",
+        "type": "object"
+      },
+      "ChangeCount": {
+        "description": "One `counts` entry with its key already split, so a client never parses the string.",
+        "properties": {
+          "change": {
+            "enum": [
+              "added",
+              "removed",
+              "modified",
+              "unchanged",
+              "uncertain"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "resource",
+              "edge",
+              "finding"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "change",
+          "count"
+        ],
+        "title": "ChangeCount",
         "type": "object"
       },
       "CheckpointInfo": {
@@ -1173,6 +1231,91 @@
           "providers"
         ],
         "title": "DependencyResponse",
+        "type": "object"
+      },
+      "DiffHunk": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/DiffLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "new_lines": {
+            "title": "New Lines",
+            "type": "integer"
+          },
+          "new_start": {
+            "title": "New Start",
+            "type": "integer"
+          },
+          "old_lines": {
+            "title": "Old Lines",
+            "type": "integer"
+          },
+          "old_start": {
+            "title": "Old Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "old_start",
+          "old_lines",
+          "new_start",
+          "new_lines"
+        ],
+        "title": "DiffHunk",
+        "type": "object"
+      },
+      "DiffLine": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "context",
+              "add",
+              "del"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "masked": {
+            "default": false,
+            "title": "Masked",
+            "type": "boolean"
+          },
+          "new_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Number"
+          },
+          "old_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "DiffLine",
         "type": "object"
       },
       "DynamicEnvironment": {
@@ -1815,6 +1958,39 @@
         "title": "EvidenceLocation",
         "type": "object"
       },
+      "ExcerptLine": {
+        "properties": {
+          "clipped": {
+            "default": false,
+            "title": "Clipped",
+            "type": "boolean"
+          },
+          "highlighted": {
+            "default": false,
+            "title": "Highlighted",
+            "type": "boolean"
+          },
+          "masked": {
+            "default": false,
+            "title": "Masked",
+            "type": "boolean"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "text"
+        ],
+        "title": "ExcerptLine",
+        "type": "object"
+      },
       "ExcludedFile": {
         "properties": {
           "path": {
@@ -1876,6 +2052,30 @@
         "title": "FileChange",
         "type": "object"
       },
+      "FileCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "file_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Path"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "FileCount",
+        "type": "object"
+      },
       "FileSide": {
         "properties": {
           "mode": {
@@ -1897,6 +2097,97 @@
           "mode"
         ],
         "title": "FileSide",
+        "type": "object"
+      },
+      "FindingAggregate": {
+        "description": "Counts over ALL findings matching the filters, never over one page.\n\n`rules` and `files` are the most frequent ones (largest first, ties by name); `cells` has a\ncount for every shown rule and shown file, so rule x file can be drawn without paging.",
+        "properties": {
+          "by_severity": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Severity",
+            "type": "object"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/FindingCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "file_count": {
+            "title": "File Count",
+            "type": "integer"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FileCount"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "omitted_files": {
+            "default": 0,
+            "title": "Omitted Files",
+            "type": "integer"
+          },
+          "omitted_rules": {
+            "default": 0,
+            "title": "Omitted Rules",
+            "type": "integer"
+          },
+          "rule_count": {
+            "title": "Rule Count",
+            "type": "integer"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleCount"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "rule_count",
+          "file_count"
+        ],
+        "title": "FindingAggregate",
+        "type": "object"
+      },
+      "FindingCell": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "file_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Path"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "count"
+        ],
+        "title": "FindingCell",
         "type": "object"
       },
       "FindingResponse": {
@@ -2086,6 +2377,51 @@
         "title": "FindingSummary",
         "type": "object"
       },
+      "FlowChainSummary": {
+        "description": "Two-step chains joined on entity address, computed on the server for every matching flow.",
+        "properties": {
+          "analyzed_flows": {
+            "title": "Analyzed Flows",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/FlowGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/FlowLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Summary",
+            "type": "object"
+          },
+          "total_flows": {
+            "title": "Total Flows",
+            "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "total_flows",
+          "analyzed_flows"
+        ],
+        "title": "FlowChainSummary",
+        "type": "object"
+      },
       "FlowEdgeResponse": {
         "properties": {
           "expression": {
@@ -2129,6 +2465,71 @@
           "type"
         ],
         "title": "FlowEdgeResponse",
+        "type": "object"
+      },
+      "FlowGroup": {
+        "description": "The node addresses behind one Sankey group, so a click can be turned into an exact filter.",
+        "properties": {
+          "address_count": {
+            "title": "Address Count",
+            "type": "integer"
+          },
+          "addresses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Addresses",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "address_count"
+        ],
+        "title": "FlowGroup",
+        "type": "object"
+      },
+      "FlowLink": {
+        "description": "One band of the data-flow Sankey: `value` real flow paths from `source` to `target`.\n\ncol 0: source group -> the group of the entity the flow reaches (\"via\");\ncol 1: that entity group -> the group the flow continues to, or \"\uc5ec\uae30\uc11c \ub05d\" when nothing\ncontinues, or the opaque group when the flow leaves the analysed code.",
+        "properties": {
+          "col": {
+            "title": "Col",
+            "type": "integer"
+          },
+          "kind": {
+            "default": "normal",
+            "enum": [
+              "normal",
+              "source",
+              "opaque"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "col",
+          "source",
+          "target",
+          "value"
+        ],
+        "title": "FlowLink",
         "type": "object"
       },
       "FlowNode": {
@@ -2504,6 +2905,103 @@
           "metadata"
         ],
         "title": "GraphEdgeResponse",
+        "type": "object"
+      },
+      "GraphGroup": {
+        "description": "Entities of one kind: all resources of one type, all variables, all outputs, and so on.",
+        "properties": {
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "incoming_edges": {
+            "title": "Incoming Edges",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "node_count": {
+            "title": "Node Count",
+            "type": "integer"
+          },
+          "outgoing_edges": {
+            "title": "Outgoing Edges",
+            "type": "integer"
+          },
+          "resource_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Type"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "entity_type",
+          "node_count",
+          "outgoing_edges",
+          "incoming_edges"
+        ],
+        "title": "GraphGroup",
+        "type": "object"
+      },
+      "GraphGroupsResponse": {
+        "description": "Counts only: the groups of a scan's dependency graph, largest first.",
+        "properties": {
+          "group_count": {
+            "title": "Group Count",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GraphGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "omitted_groups": {
+            "default": 0,
+            "title": "Omitted Groups",
+            "type": "integer"
+          },
+          "omitted_nodes": {
+            "default": 0,
+            "title": "Omitted Nodes",
+            "type": "integer"
+          },
+          "total_edges": {
+            "title": "Total Edges",
+            "type": "integer"
+          },
+          "total_nodes": {
+            "title": "Total Nodes",
+            "type": "integer"
+          },
+          "unresolved_edges": {
+            "title": "Unresolved Edges",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_nodes",
+          "total_edges",
+          "unresolved_edges",
+          "group_count",
+          "groups"
+        ],
+        "title": "GraphGroupsResponse",
         "type": "object"
       },
       "GraphNeighborhoodResponse": {
@@ -2966,6 +3464,16 @@
             ],
             "title": "Source Commit Sha"
           },
+          "source_commit_status": {
+            "default": "NOT_RECORDED",
+            "enum": [
+              "PRESENT",
+              "NOT_APPLICABLE",
+              "NOT_RECORDED"
+            ],
+            "title": "Source Commit Status",
+            "type": "string"
+          },
           "source_url": {
             "anyOf": [
               {
@@ -3085,6 +3593,97 @@
           "finished_at"
         ],
         "title": "LatestScanSummary",
+        "type": "object"
+      },
+      "LineageContentDiff": {
+        "properties": {
+          "additions": {
+            "default": 0,
+            "title": "Additions",
+            "type": "integer"
+          },
+          "available": {
+            "default": false,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ADDED",
+                  "REMOVED",
+                  "MODIFIED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "deletions": {
+            "default": 0,
+            "title": "Deletions",
+            "type": "integer"
+          },
+          "hunks": {
+            "items": {
+              "$ref": "#/components/schemas/DiffHunk"
+            },
+            "title": "Hunks",
+            "type": "array"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineageRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "NO_VISIBLE_PARENT",
+                  "MISSING_MANIFEST",
+                  "FORMAT_MISMATCH",
+                  "NOT_CHANGED",
+                  "SOURCE_UNAVAILABLE",
+                  "SOURCE_MISMATCH",
+                  "FILE_TOO_LARGE",
+                  "NOT_TEXT"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "ref": {
+            "$ref": "#/components/schemas/LineageRef"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ref",
+          "path"
+        ],
+        "title": "LineageContentDiff",
         "type": "object"
       },
       "LineageDiff": {
@@ -4216,6 +4815,20 @@
         "title": "RepositoryCard",
         "type": "object"
       },
+      "RepositoryCount": {
+        "description": "How many repositories match the same filters as GET /api/repositories (before paging).",
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ],
+        "title": "RepositoryCount",
+        "type": "object"
+      },
       "RepositoryCreate": {
         "additionalProperties": false,
         "properties": {
@@ -5021,6 +5634,43 @@
         "title": "RiskPaths",
         "type": "object"
       },
+      "RuleCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "file_count": {
+            "title": "File Count",
+            "type": "integer"
+          },
+          "resource_count": {
+            "title": "Resource Count",
+            "type": "integer"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "severity",
+          "title",
+          "count",
+          "resource_count",
+          "file_count"
+        ],
+        "title": "RuleCount",
+        "type": "object"
+      },
       "ScanAccepted": {
         "properties": {
           "scan_id": {
@@ -5517,6 +6167,148 @@
         ],
         "title": "Severity",
         "type": "string"
+      },
+      "SourceExcerpt": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "available": {
+            "default": false,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "end_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Line"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "highlight_end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highlight End"
+          },
+          "highlight_start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highlight Start"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ExcerptLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_location",
+                  "entity_not_found",
+                  "no_snapshot",
+                  "integrity_mismatch",
+                  "integrity_unverified",
+                  "snapshot_unreadable",
+                  "file_not_in_snapshot",
+                  "file_too_large",
+                  "not_text",
+                  "line_out_of_range"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "scan_id": {
+            "format": "uuid",
+            "title": "Scan Id",
+            "type": "string"
+          },
+          "start_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Line"
+          },
+          "total_lines": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Lines"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "scan_id"
+        ],
+        "title": "SourceExcerpt",
+        "type": "object"
       },
       "SourceType": {
         "enum": [
@@ -6206,6 +6998,13 @@
             "default": false,
             "title": "Comparable",
             "type": "boolean"
+          },
+          "count_items": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeCount"
+            },
+            "title": "Count Items",
+            "type": "array"
           },
           "counts": {
             "additionalProperties": {
@@ -7307,7 +8106,7 @@
     },
     "/api/repositories": {
       "get": {
-        "description": "Public repositories that have a stored version.",
+        "description": "Public repositories that have a stored version.\n\n`mirror` filters accounts that hold mirrors (include: all, exclude: no mirrors, only: mirrors).",
         "operationId": "explore_api_repositories_get",
         "parameters": [
           {
@@ -7381,6 +8180,21 @@
               "title": "Sort",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "mirror",
+            "required": false,
+            "schema": {
+              "default": "include",
+              "enum": [
+                "include",
+                "exclude",
+                "only"
+              ],
+              "title": "Mirror",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7452,6 +8266,89 @@
         "summary": "Create Repository",
         "tags": [
           "repositories"
+        ]
+      }
+    },
+    "/api/repositories/count": {
+      "get": {
+        "description": "Total for the same filters as GET /api/repositories, ignoring paging and sort.",
+        "operationId": "explore_count_api_repositories_count_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mirror",
+            "required": false,
+            "schema": {
+              "default": "include",
+              "enum": [
+                "include",
+                "exclude",
+                "only"
+              ],
+              "title": "Mirror",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explore Count",
+        "tags": [
+          "explore"
         ]
       }
     },
@@ -8265,6 +9162,86 @@
           }
         },
         "summary": "Lineage Diff",
+        "tags": [
+          "lineage"
+        ]
+      }
+    },
+    "/api/repositories/{owner}/{name}/lineage/diff/content": {
+      "get": {
+        "description": "Line diff of one changed file against the parent version, from the stored sources.\n\nOnly files that GET .../lineage/diff lists as changed can be diffed; when a side's source is\nnot available the reason is returned and no content is generated.",
+        "operationId": "lineage_diff_content_api_repositories__owner___name__lineage_diff_content_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineageContentDiff"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lineage Diff Content",
         "tags": [
           "lineage"
         ]
@@ -9794,6 +10771,272 @@
         ]
       }
     },
+    "/api/scans/{scan_id}/findings/summary": {
+      "get": {
+        "description": "Counts over every finding matching the same filters as the list: totals, per severity,\nthe most frequent rules and files, and a rule x file count for the shown ones.",
+        "operationId": "findings_summary_api_scans__scan_id__findings_summary_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Severity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rule_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rule Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resource_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resource Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scanner",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scanner"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "MODULE",
+                    "EXAMPLE"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_rules",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Max Rules",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_files",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Max Files",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingAggregate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Findings Summary",
+        "tags": [
+          "findings"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/flow-summary": {
+      "get": {
+        "description": "Sankey bands (source group -> entity -> next group) over every flow matching the same\nfilters as /flows. Named apart from /flows/{entity_address}, which would capture a sub-path.",
+        "operationId": "flow_summary_api_scans__scan_id__flow_summary_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target"
+            }
+          },
+          {
+            "in": "query",
+            "name": "edge_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Edge Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/EntityType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowChainSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Flow Summary",
+        "tags": [
+          "data-flow"
+        ]
+      }
+    },
     "/api/scans/{scan_id}/flow-trace": {
       "get": {
         "operationId": "trace_api_scans__scan_id__flow_trace_get",
@@ -10099,6 +11342,62 @@
         ]
       }
     },
+    "/api/scans/{scan_id}/graph/groups": {
+      "get": {
+        "description": "Entity counts per kind (resource type, variables, outputs, modules, providers...)\nand the dependency edges entering and leaving each kind. Aggregated in the database.",
+        "operationId": "get_graph_groups_api_scans__scan_id__graph_groups_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphGroupsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Graph Groups",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
     "/api/scans/{scan_id}/graph/neighborhood": {
       "get": {
         "operationId": "get_graph_neighborhood_api_scans__scan_id__graph_neighborhood_get",
@@ -10376,6 +11675,132 @@
         "summary": "Risk Paths",
         "tags": [
           "risk-paths"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/source-excerpt": {
+      "get": {
+        "description": "Lines of the scan's own stored source, by file and line or by entity address.\n\nNever returns generated or example code: if the source is not available the reason says why.",
+        "operationId": "source_excerpt_api_scans__scan_id__source_excerpt_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "file",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "File"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10000000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Line"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_line",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10000000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Line"
+            }
+          },
+          {
+            "in": "query",
+            "name": "address",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Address"
+            }
+          },
+          {
+            "in": "query",
+            "name": "context",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "maximum": 10,
+              "minimum": 0,
+              "title": "Context",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceExcerpt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Source Excerpt",
+        "tags": [
+          "findings"
         ]
       }
     },

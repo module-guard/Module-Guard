@@ -149,6 +149,9 @@ def test_explore_lists_only_public_stored_repositories(stack, sessions):
         "scan_id": card["badge"]["scan_id"],
         "critical_rules": 1,
         "high_rules": 1,
+        # New in #67: distinct MEDIUM / LOW rules of the same scan (none in this fixture).
+        "medium_rules": 0,
+        "low_rules": 0,
         "unknown": 1,
         "total": 3,
         "scanned_at": card["badge"]["scanned_at"],

@@ -48,18 +48,28 @@ function Range({ scanId }: { scanId: string }) {
 export function ModuleSummary({ detail, version, base, openIntegrity }: { detail: Detail; version: Version; base: string; openIntegrity: () => void }) {
   const { user, loginAvailable } = useAuth();
   const scan = version.scan;
-  // 상세 응답의 integrity 는 기본 ZIP 해시가 비어 있을 수 있어, 무결성 조회 API 를 우선 쓴다.
+  // 모듈 상세 응답의 integrity 가 /integrity 와 같은 값을 준다. source_commit_status 가 없는 옛 서버에서만 따로 조회한다.
+  const legacy = version.integrity?.source_commit_status === undefined;
   const integrity = useApi(
     (signal) =>
-      unwrap(
-        api.GET("/api/repositories/{owner}/{name}/integrity", {
-          signal,
-          params: { path: { owner: detail.owner, name: detail.name }, query: { version: version.version || undefined } },
-        }),
-      ),
-    `summary-integrity:${detail.owner}/${detail.name}:${version.version}`,
+      legacy
+        ? unwrap(
+            api.GET("/api/repositories/{owner}/{name}/integrity", {
+              signal,
+              params: { path: { owner: detail.owner, name: detail.name }, query: { version: version.version || undefined } },
+            }),
+          )
+        : Promise.resolve(undefined),
+    `summary-integrity:${detail.owner}/${detail.name}:${version.version}:${legacy}`,
   );
   const info = integrity.data ?? version.integrity;
+  // 값이 없을 때 이유를 말한다: 업로드는 commit 이 원래 없고, 원격 소스는 기록되지 않았을 수 있다.
+  const commitNote =
+    info?.source_commit_status === "NOT_APPLICABLE"
+      ? "업로드는 commit이 없습니다"
+      : info?.source_commit_status === "NOT_RECORDED"
+        ? "기록되지 않았습니다"
+        : "아직 없음";
   const q = (g: Parameters<typeof tabQuery>[0], v?: Parameters<typeof tabQuery>[1]) => `${base}?${tabQuery(g, v, version.version !== detail.latest_version ? version.version : null)}`.replace(/\?$/, "");
   const trend = detail.versions.filter((v) => v.scan).slice(0, 5);
   const max = Math.max(1, ...trend.map((v) => v.scan!.summary.total));
@@ -101,7 +111,7 @@ export function ModuleSummary({ detail, version, base, openIntegrity }: { detail
                     <Check size={16} className={value ? "text-ok" : "text-ink-3"} aria-hidden />
                     {label}
                   </span>
-                  {value ? <HashChip value={value} head={6} tail={6} /> : <span className="text-ink-3">아직 없음</span>}
+                  {value ? <HashChip value={value} head={6} tail={6} /> : <span className="text-ink-3">{label === "원본 Commit" ? commitNote : "아직 없음"}</span>}
                 </li>
               ))}
             </ul>

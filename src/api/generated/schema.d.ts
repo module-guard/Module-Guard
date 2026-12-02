@@ -256,6 +256,8 @@ export interface paths {
         /**
          * Explore
          * @description Public repositories that have a stored version.
+         *
+         *     `mirror` filters accounts that hold mirrors (include: all, exclude: no mirrors, only: mirrors).
          */
         get: operations["explore_api_repositories_get"];
         put?: never;
@@ -264,6 +266,26 @@ export interface paths {
          * @description Register a prepared upload as a new repository and start its scan.
          */
         post: operations["create_repository_api_repositories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/repositories/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Explore Count
+         * @description Total for the same filters as GET /api/repositories, ignoring paging and sort.
+         */
+        get: operations["explore_count_api_repositories_count_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -462,6 +484,29 @@ export interface paths {
         };
         /** Lineage Diff */
         get: operations["lineage_diff_api_repositories__owner___name__lineage_diff_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/repositories/{owner}/{name}/lineage/diff/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lineage Diff Content
+         * @description Line diff of one changed file against the parent version, from the stored sources.
+         *
+         *     Only files that GET .../lineage/diff lists as changed can be diffed; when a side's source is
+         *     not available the reason is returned and no content is generated.
+         */
+        get: operations["lineage_diff_content_api_repositories__owner___name__lineage_diff_content_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -801,6 +846,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scans/{scan_id}/findings/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Findings Summary
+         * @description Counts over every finding matching the same filters as the list: totals, per severity,
+         *     the most frequent rules and files, and a rule x file count for the shown ones.
+         */
+        get: operations["findings_summary_api_scans__scan_id__findings_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scans/{scan_id}/flow-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Flow Summary
+         * @description Sankey bands (source group -> entity -> next group) over every flow matching the same
+         *     filters as /flows. Named apart from /flows/{entity_address}, which would capture a sub-path.
+         */
+        get: operations["flow_summary_api_scans__scan_id__flow_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scans/{scan_id}/flow-trace": {
         parameters: {
             query?: never;
@@ -869,6 +956,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scans/{scan_id}/graph/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Graph Groups
+         * @description Entity counts per kind (resource type, variables, outputs, modules, providers...)
+         *     and the dependency edges entering and leaving each kind. Aggregated in the database.
+         */
+        get: operations["get_graph_groups_api_scans__scan_id__graph_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scans/{scan_id}/graph/neighborhood": {
         parameters: {
             query?: never;
@@ -915,6 +1023,28 @@ export interface paths {
         };
         /** Risk Paths */
         get: operations["risk_paths_api_scans__scan_id__risk_paths_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scans/{scan_id}/source-excerpt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Source Excerpt
+         * @description Lines of the scan's own stored source, by file and line or by entity address.
+         *
+         *     Never returns generated or example code: if the source is not available the reason says why.
+         */
+        get: operations["source_excerpt_api_scans__scan_id__source_excerpt_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1393,6 +1523,10 @@ export interface components {
             critical_rules: number;
             /** High Rules */
             high_rules: number;
+            /** Low Rules */
+            low_rules?: number | null;
+            /** Medium Rules */
+            medium_rules?: number | null;
             /**
              * Partial Result
              * @default false
@@ -1421,6 +1555,24 @@ export interface components {
             change: "added" | "removed" | "modified" | "unchanged" | "uncertain";
             /** Key */
             key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "resource" | "edge" | "finding";
+        };
+        /**
+         * ChangeCount
+         * @description One `counts` entry with its key already split, so a client never parses the string.
+         */
+        ChangeCount: {
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "added" | "removed" | "modified" | "unchanged" | "uncertain";
+            /** Count */
+            count: number;
             /**
              * Kind
              * @enum {string}
@@ -1615,6 +1767,38 @@ export interface components {
             modules: components["schemas"]["ModuleDependency"][];
             /** Providers */
             providers: components["schemas"]["ProviderDependency"][];
+        };
+        /** DiffHunk */
+        DiffHunk: {
+            /** Lines */
+            lines?: components["schemas"]["DiffLine"][];
+            /** New Lines */
+            new_lines: number;
+            /** New Start */
+            new_start: number;
+            /** Old Lines */
+            old_lines: number;
+            /** Old Start */
+            old_start: number;
+        };
+        /** DiffLine */
+        DiffLine: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "context" | "add" | "del";
+            /**
+             * Masked
+             * @default false
+             */
+            masked: boolean;
+            /** New Number */
+            new_number?: number | null;
+            /** Old Number */
+            old_number?: number | null;
+            /** Text */
+            text: string;
         };
         /** DynamicEnvironment */
         DynamicEnvironment: {
@@ -1841,6 +2025,28 @@ export interface components {
             /** Severity */
             severity?: string | null;
         };
+        /** ExcerptLine */
+        ExcerptLine: {
+            /**
+             * Clipped
+             * @default false
+             */
+            clipped: boolean;
+            /**
+             * Highlighted
+             * @default false
+             */
+            highlighted: boolean;
+            /**
+             * Masked
+             * @default false
+             */
+            masked: boolean;
+            /** Number */
+            number: number;
+            /** Text */
+            text: string;
+        };
         /** ExcludedFile */
         ExcludedFile: {
             /** Path */
@@ -1860,6 +2066,13 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** FileCount */
+        FileCount: {
+            /** Count */
+            count: number;
+            /** File Path */
+            file_path?: string | null;
+        };
         /** FileSide */
         FileSide: {
             /** Mode */
@@ -1868,6 +2081,50 @@ export interface components {
             sha256: string;
             /** Size */
             size: number;
+        };
+        /**
+         * FindingAggregate
+         * @description Counts over ALL findings matching the filters, never over one page.
+         *
+         *     `rules` and `files` are the most frequent ones (largest first, ties by name); `cells` has a
+         *     count for every shown rule and shown file, so rule x file can be drawn without paging.
+         */
+        FindingAggregate: {
+            /** By Severity */
+            by_severity?: {
+                [key: string]: number;
+            };
+            /** Cells */
+            cells?: components["schemas"]["FindingCell"][];
+            /** File Count */
+            file_count: number;
+            /** Files */
+            files?: components["schemas"]["FileCount"][];
+            /**
+             * Omitted Files
+             * @default 0
+             */
+            omitted_files: number;
+            /**
+             * Omitted Rules
+             * @default 0
+             */
+            omitted_rules: number;
+            /** Rule Count */
+            rule_count: number;
+            /** Rules */
+            rules?: components["schemas"]["RuleCount"][];
+            /** Total */
+            total: number;
+        };
+        /** FindingCell */
+        FindingCell: {
+            /** Count */
+            count: number;
+            /** File Path */
+            file_path?: string | null;
+            /** Rule Id */
+            rule_id: string;
         };
         /** FindingResponse */
         FindingResponse: {
@@ -1964,6 +2221,29 @@ export interface components {
              */
             unknown: number;
         };
+        /**
+         * FlowChainSummary
+         * @description Two-step chains joined on entity address, computed on the server for every matching flow.
+         */
+        FlowChainSummary: {
+            /** Analyzed Flows */
+            analyzed_flows: number;
+            /** Groups */
+            groups?: components["schemas"]["FlowGroup"][];
+            /** Links */
+            links?: components["schemas"]["FlowLink"][];
+            /** Summary */
+            summary?: {
+                [key: string]: number;
+            };
+            /** Total Flows */
+            total_flows: number;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
         /** FlowEdgeResponse */
         FlowEdgeResponse: {
             /** Expression */
@@ -1983,6 +2263,42 @@ export interface components {
             target: string;
             /** Type */
             type: string;
+        };
+        /**
+         * FlowGroup
+         * @description The node addresses behind one Sankey group, so a click can be turned into an exact filter.
+         */
+        FlowGroup: {
+            /** Address Count */
+            address_count: number;
+            /** Addresses */
+            addresses?: string[];
+            /** Label */
+            label: string;
+        };
+        /**
+         * FlowLink
+         * @description One band of the data-flow Sankey: `value` real flow paths from `source` to `target`.
+         *
+         *     col 0: source group -> the group of the entity the flow reaches ("via");
+         *     col 1: that entity group -> the group the flow continues to, or "여기서 끝" when nothing
+         *     continues, or the opaque group when the flow leaves the analysed code.
+         */
+        FlowLink: {
+            /** Col */
+            col: number;
+            /**
+             * Kind
+             * @default normal
+             * @enum {string}
+             */
+            kind: "normal" | "source" | "opaque";
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Value */
+            value: number;
         };
         /** FlowNode */
         FlowNode: {
@@ -2135,6 +2451,52 @@ export interface components {
             target_address: string | null;
             /** Type */
             type: string;
+        };
+        /**
+         * GraphGroup
+         * @description Entities of one kind: all resources of one type, all variables, all outputs, and so on.
+         */
+        GraphGroup: {
+            /** Entity Type */
+            entity_type: string;
+            /** Incoming Edges */
+            incoming_edges: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Node Count */
+            node_count: number;
+            /** Outgoing Edges */
+            outgoing_edges: number;
+            /** Resource Type */
+            resource_type?: string | null;
+        };
+        /**
+         * GraphGroupsResponse
+         * @description Counts only: the groups of a scan's dependency graph, largest first.
+         */
+        GraphGroupsResponse: {
+            /** Group Count */
+            group_count: number;
+            /** Groups */
+            groups: components["schemas"]["GraphGroup"][];
+            /**
+             * Omitted Groups
+             * @default 0
+             */
+            omitted_groups: number;
+            /**
+             * Omitted Nodes
+             * @default 0
+             */
+            omitted_nodes: number;
+            /** Total Edges */
+            total_edges: number;
+            /** Total Nodes */
+            total_nodes: number;
+            /** Unresolved Edges */
+            unresolved_edges: number;
         };
         /** GraphNeighborhoodResponse */
         GraphNeighborhoodResponse: {
@@ -2306,6 +2668,12 @@ export interface components {
             snapshot_sha256?: string | null;
             /** Source Commit Sha */
             source_commit_sha?: string | null;
+            /**
+             * Source Commit Status
+             * @default NOT_RECORDED
+             * @enum {string}
+             */
+            source_commit_status: "PRESENT" | "NOT_APPLICABLE" | "NOT_RECORDED";
             /** Source Url */
             source_url?: string | null;
             /** Source Version */
@@ -2340,6 +2708,39 @@ export interface components {
             scope_summary?: components["schemas"]["ScopeSummary"] | null;
             status: components["schemas"]["ScanStatus"];
             summary: components["schemas"]["FindingSummary"];
+        };
+        /** LineageContentDiff */
+        LineageContentDiff: {
+            /**
+             * Additions
+             * @default 0
+             */
+            additions: number;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Change */
+            change?: ("ADDED" | "REMOVED" | "MODIFIED") | null;
+            /**
+             * Deletions
+             * @default 0
+             */
+            deletions: number;
+            /** Hunks */
+            hunks?: components["schemas"]["DiffHunk"][];
+            parent?: components["schemas"]["LineageRef"] | null;
+            /** Path */
+            path: string;
+            /** Reason */
+            reason?: ("NO_VISIBLE_PARENT" | "MISSING_MANIFEST" | "FORMAT_MISMATCH" | "NOT_CHANGED" | "SOURCE_UNAVAILABLE" | "SOURCE_MISMATCH" | "FILE_TOO_LARGE" | "NOT_TEXT") | null;
+            ref: components["schemas"]["LineageRef"];
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
         };
         /** LineageDiff */
         LineageDiff: {
@@ -2734,6 +3135,14 @@ export interface components {
             updated_at: string;
             visibility: components["schemas"]["Visibility"];
         };
+        /**
+         * RepositoryCount
+         * @description How many repositories match the same filters as GET /api/repositories (before paging).
+         */
+        RepositoryCount: {
+            /** Total */
+            total: number;
+        };
         /** RepositoryCreate */
         RepositoryCreate: {
             /**
@@ -3045,6 +3454,20 @@ export interface components {
              */
             scan_id: string;
         };
+        /** RuleCount */
+        RuleCount: {
+            /** Count */
+            count: number;
+            /** File Count */
+            file_count: number;
+            /** Resource Count */
+            resource_count: number;
+            /** Rule Id */
+            rule_id: string;
+            severity: components["schemas"]["Severity"];
+            /** Title */
+            title: string;
+        };
         /** ScanAccepted */
         ScanAccepted: {
             /**
@@ -3213,6 +3636,44 @@ export interface components {
          * @enum {string}
          */
         Severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "INFO" | "UNKNOWN";
+        /** SourceExcerpt */
+        SourceExcerpt: {
+            /** Address */
+            address?: string | null;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** End Line */
+            end_line?: number | null;
+            /** File */
+            file?: string | null;
+            /** Highlight End */
+            highlight_end?: number | null;
+            /** Highlight Start */
+            highlight_start?: number | null;
+            /** Lines */
+            lines?: components["schemas"]["ExcerptLine"][];
+            /** Reason */
+            reason?: ("no_location" | "entity_not_found" | "no_snapshot" | "integrity_mismatch" | "integrity_unverified" | "snapshot_unreadable" | "file_not_in_snapshot" | "file_too_large" | "not_text" | "line_out_of_range") | null;
+            /**
+             * Scan Id
+             * Format: uuid
+             */
+            scan_id: string;
+            /** Start Line */
+            start_line?: number | null;
+            /** Total Lines */
+            total_lines?: number | null;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+            /** Version */
+            version?: string | null;
+        };
         /**
          * SourceType
          * @enum {string}
@@ -3455,6 +3916,8 @@ export interface components {
              * @default false
              */
             comparable: boolean;
+            /** Count Items */
+            count_items?: components["schemas"]["ChangeCount"][];
             /** Counts */
             counts?: {
                 [key: string]: number;
@@ -4018,6 +4481,7 @@ export interface operations {
                 search?: string | null;
                 provider?: string | null;
                 sort?: "popular" | "recent" | "name";
+                mirror?: "include" | "exclude" | "only";
             };
             header?: never;
             path?: never;
@@ -4065,6 +4529,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepositoryCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_count_api_repositories_count_get: {
+        parameters: {
+            query?: {
+                search?: string | null;
+                provider?: string | null;
+                mirror?: "include" | "exclude" | "only";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryCount"];
                 };
             };
             /** @description Validation Error */
@@ -4523,6 +5020,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LineageDiff"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lineage_diff_content_api_repositories__owner___name__lineage_diff_content_get: {
+        parameters: {
+            query: {
+                path: string;
+                version?: string | null;
+            };
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineageContentDiff"];
                 };
             };
             /** @description Validation Error */
@@ -5255,6 +5787,81 @@ export interface operations {
             };
         };
     };
+    findings_summary_api_scans__scan_id__findings_summary_get: {
+        parameters: {
+            query?: {
+                severity?: components["schemas"]["Severity"] | null;
+                rule_id?: string | null;
+                resource_type?: string | null;
+                scanner?: string | null;
+                scope?: ("MODULE" | "EXAMPLE") | null;
+                max_rules?: number;
+                max_files?: number;
+            };
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingAggregate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    flow_summary_api_scans__scan_id__flow_summary_get: {
+        parameters: {
+            query?: {
+                source?: string | null;
+                target?: string | null;
+                edge_type?: string | null;
+                entity_type?: components["schemas"]["EntityType"] | null;
+            };
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowChainSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     trace_api_scans__scan_id__flow_trace_get: {
         parameters: {
             query: {
@@ -5391,6 +5998,39 @@ export interface operations {
             };
         };
     };
+    get_graph_groups_api_scans__scan_id__graph_groups_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphGroupsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_graph_neighborhood_api_scans__scan_id__graph_neighborhood_get: {
         parameters: {
             query: {
@@ -5487,6 +6127,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RiskPaths"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    source_excerpt_api_scans__scan_id__source_excerpt_get: {
+        parameters: {
+            query?: {
+                file?: string | null;
+                line?: number | null;
+                end_line?: number | null;
+                address?: string | null;
+                context?: number;
+            };
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceExcerpt"];
                 };
             };
             /** @description Validation Error */

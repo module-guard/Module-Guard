@@ -5,7 +5,12 @@ from fastapi import APIRouter, Depends, Query, Request
 from app.api.dependencies import Limit, Offset, SessionDep
 from app.auth.visibility import require_visible_scan
 from app.parsers.domain import EntityType
-from app.schemas.flow import EntityFlowResponse, FlowResponse, FlowTraceResponse
+from app.schemas.flow import (
+    EntityFlowResponse,
+    FlowChainSummary,
+    FlowResponse,
+    FlowTraceResponse,
+)
 from app.services.flow_service import FlowService
 
 router = APIRouter(
@@ -32,6 +37,22 @@ def flows(
         entity_type=entity_type,
         limit=limit,
         offset=offset,
+    )
+
+
+@router.get("/{scan_id}/flow-summary", response_model=FlowChainSummary)
+def flow_summary(
+    scan_id: UUID,
+    session: SessionDep,
+    source: str | None = Query(None, max_length=8192),
+    target: str | None = Query(None, max_length=8192),
+    edge_type: str | None = Query(None, max_length=80),
+    entity_type: EntityType | None = None,
+):
+    """Sankey bands (source group -> entity -> next group) over every flow matching the same
+    filters as /flows. Named apart from /flows/{entity_address}, which would capture a sub-path."""
+    return FlowService(session).chains(
+        scan_id, source=source, target=target, edge_type=edge_type, entity_type=entity_type
     )
 
 

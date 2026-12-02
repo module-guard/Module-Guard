@@ -11,11 +11,13 @@ from app.repositories.graph_repository import GraphRepository
 from app.repositories.scan_repository import ScanRepository
 from app.schemas.flow import (
     EntityFlowResponse,
+    FlowChainSummary,
     FlowEdgeResponse,
     FlowNode,
     FlowResponse,
     FlowTraceResponse,
 )
+from app.services.flow_chains import flow_groups, flow_links
 
 
 class FlowService:
@@ -147,3 +149,35 @@ class FlowService:
         response.truncated = result.truncated
         response.found = bool(response.paths)
         return response
+
+    # Most flow edges one summary will join; beyond this the result says it is truncated.
+    MAX_ANALYZED = 50_000
+
+    def chains(
+        self,
+        scan_id: UUID,
+        *,
+        source: str | None = None,
+        target: str | None = None,
+        edge_type: str | None = None,
+        entity_type: str | None = None,
+    ) -> FlowChainSummary:
+        """Sankey bands over every flow matching the filters, joined on the server."""
+        self.scans.get(scan_id)
+        filters = FlowFilter(
+            source=source, target=target, edge_type=edge_type, entity_type=entity_type
+        )
+        summary = self.flow_repository.summary(scan_id, filters)
+        rows = self.flow_repository.edges(scan_id, filters, limit=self.MAX_ANALYZED + 1)
+        truncated = len(rows) > self.MAX_ANALYZED
+        edges = [self.edge(e) for e in rows[: self.MAX_ANALYZED]]
+        nodes = self.nodes(edges)
+        links = flow_links(edges, nodes)
+        return FlowChainSummary(
+            total_flows=summary["total_flows"],
+            analyzed_flows=len(edges),
+            truncated=truncated,
+            links=links,
+            groups=flow_groups(links, nodes),
+            summary=summary,
+        )

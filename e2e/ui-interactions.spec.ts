@@ -32,7 +32,7 @@ test("scan detail: heatmap cell filters the rule list, Sankey node filters flows
   test.setTimeout(300000);
   await publish(page);
   // 차트 로딩 상태(디자인 gjOYt): 응답을 잠시 늦춰 골격 카드가 보이고, 끝나면 같은 자리에 실제 히트맵이 나타난다.
-  await page.route("**/api/scans/*/findings*", async (route) => {
+  await page.route("**/api/scans/*/findings/summary*", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     await route.continue();
   });
@@ -40,7 +40,7 @@ test("scan detail: heatmap cell filters the rule list, Sankey node filters flows
   const loading = page.getByRole("status", { name: "차트 로딩" });
   await expect(loading).toBeVisible();
   await evidence(page, "gjOYt-chart-loading");
-  await page.unroute("**/api/scans/*/findings*");
+  await page.unroute("**/api/scans/*/findings/summary*");
   await expect(loading).toBeHidden({ timeout: 30000 });
   const heat = page.getByRole("region", { name: "규칙 × 파일 히트맵" });
   await expect(heat).toBeVisible();
@@ -51,8 +51,19 @@ test("scan detail: heatmap cell filters the rule list, Sankey node filters flows
   await heat.getByRole("button", { name: "표로 보기" }).click();
   await expect(heat.getByRole("table")).toContainText("main.tf");
 
+  // #67 item 5: the Sankey comes from the server's chain summary; the client no longer downloads pages of 50 flows.
+  const pagedFlows: string[] = [];
+  page.on("request", (r) => {
+    if (/\/api\/scans\/[^/]+\/flows\?/.test(r.url()) && /[?&]limit=50(&|$)/.test(r.url())) pagedFlows.push(r.url());
+  });
+  const flowSummary = page.waitForResponse((r) => r.url().includes("/flow-summary") && r.status() === 200);
   await page.getByRole("button", { name: /^데이터/ }).click();
+  const chains = await (await flowSummary).json();
+  expect(chains.total_flows).toBeGreaterThan(0);
+  expect(chains.links.length).toBeGreaterThan(0);
   const sankey = page.getByRole("region", { name: "데이터 흐름 Sankey" });
+  await expect(sankey).toContainText("서버가 이 조건의 모든 흐름을 이어 붙인 값입니다");
+  expect(pagedFlows).toEqual([]);
   await expect(sankey.getByRole("img")).toBeVisible();
   // 노드를 누르면 흐름 목록의 Source 필터가 그 묶음으로 걸린다.
   await sankey.getByRole("button", { name: /^var\.\* \d+/ }).first().click();
