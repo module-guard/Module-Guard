@@ -1,7 +1,7 @@
 from uuid import UUID
 
-from sqlalchemy import and_, func, select
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from app.graphs.domain import DependencyGraph
 from app.graphs.flow_domain import FLOW_EDGE_TYPES
@@ -96,29 +96,45 @@ class GraphRepository:
         """Dependency edges counted per (source kind, target kind); flow edges are excluded.
 
         A target of None is an edge whose target was never resolved to a declared entity.
+
+        Both sides are materialised first on purpose: a scan that was just written has no
+        planner statistics yet, and joining the two tables row by row then re-scans the whole
+        scan's edge index once per entity (about 1 s for 3,000 entities). One hash of the scan's
+        entities and one pass over its edges does not depend on statistics.
         """
-        source = aliased(ParsedEntity)
-        target = aliased(ParsedEntity)
-        rows = self.session.execute(
+        edges = (
             select(
-                source.entity_type,
-                source.resource_type,
-                target.entity_type,
-                target.resource_type,
-                func.count(GraphEdge.id),
-            )
-            .select_from(GraphEdge)
-            .join(
-                source,
-                and_(source.scan_id == GraphEdge.scan_id, source.id == GraphEdge.source_entity_id),
-            )
-            .outerjoin(
-                target,
-                and_(target.scan_id == GraphEdge.scan_id, target.id == GraphEdge.target_entity_id),
+                GraphEdge.source_entity_id.label("source_id"),
+                GraphEdge.target_entity_id.label("target_id"),
             )
             .where(GraphEdge.scan_id == scan_id, GraphEdge.edge_type.not_in(FLOW_EDGE_TYPES))
+            .cte("scan_edges")
+            .prefix_with("MATERIALIZED")
+        )
+        entities = (
+            select(ParsedEntity.id, ParsedEntity.entity_type, ParsedEntity.resource_type)
+            .where(ParsedEntity.scan_id == scan_id)
+            .cte("scan_entities")
+            .prefix_with("MATERIALIZED")
+        )
+        source = entities.alias("source_entity")
+        target = entities.alias("target_entity")
+        rows = self.session.execute(
+            select(
+                source.c.entity_type,
+                source.c.resource_type,
+                target.c.entity_type,
+                target.c.resource_type,
+                func.count(),
+            )
+            .select_from(edges)
+            .join(source, source.c.id == edges.c.source_id)
+            .outerjoin(target, target.c.id == edges.c.target_id)
             .group_by(
-                source.entity_type, source.resource_type, target.entity_type, target.resource_type
+                source.c.entity_type,
+                source.c.resource_type,
+                target.c.entity_type,
+                target.c.resource_type,
             )
         ).all()
         return [

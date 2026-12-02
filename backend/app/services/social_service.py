@@ -114,6 +114,11 @@ class SocialService:
                 )
             )
         }
+        # Owners of this page's repositories and of their origins, in one query. Without it each
+        # card's `repository.owner` / `origin.owner` was a query of its own (one more per card).
+        owner_ids = {r.owner_id for r in repositories} | {o.owner_id for o in origins.values()}
+        # Keep the rows referenced: the session's identity map only holds them weakly.
+        owners = list(session.scalars(select(User).where(User.id.in_(owner_ids))))  # noqa: F841
         cards = []
         for repository in repositories:
             version = newest[repository.id]

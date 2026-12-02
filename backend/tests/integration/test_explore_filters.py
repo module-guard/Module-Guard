@@ -181,3 +181,27 @@ def test_unfinished_or_failed_scans_have_no_medium_low_counts(stack, sessions, r
         assert badge["scan_status"] == status
         # Not zero: nothing is known until the scan completes.
         assert badge["medium_rules"] is None and badge["low_rules"] is None
+
+
+def test_the_number_of_sql_statements_does_not_grow_with_the_page(stack, sessions):
+    """No query per card: owners, versions, scans and rule counts are loaded per page."""
+    from sqlalchemy import event
+
+    client = stack()
+    for n in range(8):  # eight different owners, the worst case for a per-owner query
+        sign_in(client, sessions, f"owner{n}", 100 + n)
+        publish(client, f"mod{n}")
+    client.cookies.clear()
+    engine = sessions.kw["bind"]
+    seen = {"n": 0}
+
+    @event.listens_for(engine, "before_cursor_execute")
+    def count(*args, **kwargs):
+        seen["n"] += 1
+
+    used = {}
+    for limit in (1, 4, 8):
+        seen["n"] = 0
+        assert len(cards(client, limit=limit)) == limit
+        used[limit] = seen["n"]
+    assert len(set(used.values())) == 1, used
