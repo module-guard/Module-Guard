@@ -23,6 +23,14 @@ class Change(BaseModel):
     after: EvidenceLocation | None = None
 
 
+class ChangeCount(BaseModel):
+    """One `counts` entry with its key already split, so a client never parses the string."""
+
+    kind: Literal["resource", "edge", "finding"]
+    change: Literal["added", "removed", "modified", "unchanged", "uncertain"]
+    count: int
+
+
 class VersionComparison(BaseModel):
     before_version: UUID
     after_version: UUID
@@ -35,7 +43,13 @@ class VersionComparison(BaseModel):
     changes: list[Change] = Field(default_factory=list)
     total: int = 0
     next_offset: int | None = None
+    # Counts over ALL changes of the comparison (not only the returned page), one entry per
+    # combination that occurs. Every key is exactly `<kind>:<change>` with a single colon:
+    # kind is one of resource, edge, finding; change is one of added, removed, modified,
+    # unchanged, uncertain (the Literals of `Change`). Combinations with no change are absent.
+    # The same numbers, split into kind and change, are in `count_items`.
     counts: dict[str, int] = Field(default_factory=dict)
+    count_items: list["ChangeCount"] = Field(default_factory=list)
     interpretation: str = "정적 분석 비교이며 이름·주소 이동의 동일성은 확인할 수 없습니다."
 
 
