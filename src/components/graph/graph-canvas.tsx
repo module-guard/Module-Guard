@@ -269,6 +269,8 @@ export function GraphCanvas({
   );
   const detail = shownNodes.find((n) => n.id === selected);
   const edgeDetail = shownEdges.find((e) => e.id === selectedEdge);
+  const incoming = detail ? shownEdges.filter((e) => e.target === detail.id) : [];
+  const outgoing = detail ? shownEdges.filter((e) => e.source === detail.id) : [];
   if (error)
     return (
       <div role="alert">
@@ -408,7 +410,7 @@ export function GraphCanvas({
           <button onClick={retryLayout}>다시 시도</button>
         </p>
       ) : (
-        <div className="relative">
+        <div className="relative grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div
             role="group"
             aria-label={label}
@@ -460,10 +462,15 @@ export function GraphCanvas({
               />
             </ReactFlow>
           </div>
+          {!(detail || edgeDetail) && (
+            <p className="hidden h-fit rounded-r10 border border-dashed border-line-strong p-4 text-13 text-ink-3 lg:block">
+              노드나 연결선을 선택하면 이 자리에 상세가 보입니다.
+            </p>
+          )}
           {(detail || edgeDetail) && (
             <aside
               aria-label="그래프 상세"
-              className="absolute right-3 top-3 z-10 max-h-[490px] w-72 max-w-[85%] overflow-auto rounded-r10 border border-line bg-surface p-4 text-14 shadow-lg"
+              className="max-h-[560px] overflow-auto rounded-r10 border border-line bg-surface p-4 text-14 max-lg:absolute max-lg:inset-x-3 max-lg:bottom-3 max-lg:z-10 max-lg:max-h-[60%] max-lg:shadow-lg"
             >
               <button
                 className="mb-3 float-right text-violet-700"
@@ -479,6 +486,20 @@ export function GraphCanvas({
                 <>
                   <strong>{detail.type}</strong>
                   <p className="my-2 break-all font-mono">{detail.address}</p>
+                  <p className="text-13 text-ink-3">
+                    들어오는 연결 {incoming.length} · 나가는 연결 {outgoing.length}
+                  </p>
+                  {incoming.length + outgoing.length > 0 && (
+                    <ul className="my-2 space-y-1 text-13">
+                      {incoming.slice(0, 6).map((e) => (
+                        <li key={`in-${e.id}`} className="break-all">← {nodeById.get(e.source)?.address ?? e.source} <span className="text-ink-3">({e.type})</span></li>
+                      ))}
+                      {outgoing.slice(0, 6).map((e) => (
+                        <li key={`out-${e.id}`} className="break-all">→ {e.target ? nodeById.get(e.target)?.address ?? e.target : "(외부)"} <span className="text-ink-3">({e.type})</span></li>
+                      ))}
+                      {incoming.length + outgoing.length > 12 && <li className="text-ink-3">나머지는 아래 연결선 목록에서 확인합니다.</li>}
+                    </ul>
+                  )}
                   <p>
                     {detail.file_path}
                     {detail.line_start != null ? `:${detail.line_start}` : ""}
@@ -506,7 +527,7 @@ export function GraphCanvas({
                   </details>
                   {onCenter && (
                     <button
-                      className="mt-3 text-violet-700"
+                      className="mt-3 inline-flex h-ctl-sm items-center rounded-r6 bg-brand px-3 text-13 font-semibold text-white hover:bg-brand-strong"
                       onClick={() => onCenter(detail.address)}
                     >
                       {centerLabel}

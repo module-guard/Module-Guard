@@ -89,18 +89,18 @@ export function TrustExplorer({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <select
-                aria-label="탐색 방향"
+              <Segmented
+                label="탐색 방향"
                 value={direction}
-                onChange={(e) => {
-                  setDirection(e.target.value as typeof direction);
+                onChange={(v) => {
+                  setDirection(v);
                   setOffset(0);
                 }}
-                className="h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14"
-              >
-                <option value="ancestors">원본 방향</option>
-                <option value="descendants">파생 방향</option>
-              </select>
+                options={[
+                  { value: "ancestors", label: "원본 방향" },
+                  { value: "descendants", label: "파생 방향" },
+                ]}
+              />
               <input
                 aria-label="노드 검색"
                 placeholder="노드 검색"
