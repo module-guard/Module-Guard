@@ -5,6 +5,7 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
+import { evidence } from "./helpers/evidence";
 import { makeZip } from "./zip";
 
 // Demo scenario steps 1-4 and 7 with two users. The development fake provider signs in
@@ -138,6 +139,7 @@ test("find a module, star it, fork it, and see it on the profile", async ({
   await expect(bob.page.getByLabel("이름")).toHaveValue(MODULE);
   await expect(bob.page.getByLabel("비공개")).toBeChecked();
   await shot(bob.page, "34-fork-dialog");
+  await evidence(bob.page, "udLvl-fork-dialog");
   await bob.page.getByRole("button", { name: "가져오기", exact: true }).click();
   await expect(bob.page).toHaveURL(new RegExp(`/@bob-e2e/${MODULE}$`));
   await expect(

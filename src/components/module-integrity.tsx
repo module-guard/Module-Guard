@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Check, ChevronRight, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
 import { HashChip } from "./ui/hash-chip";
 import { buttonVariants } from "./ui/button";
+import { Alert } from "./ui/alert";
 import { api, unwrap } from "@/api/client";
 import { useApi } from "@/api/hooks";
 import type { components } from "@/api/generated/schema";
@@ -88,8 +89,10 @@ export function IntegritySummary({ info, compact = false }: { info?: Info; compa
       ) : (
         hashes
       )}
-      {!!info?.mismatched_files?.length && (
-        <p role="alert">변경된 파일: {info.mismatched_files.join(", ")}</p>
+      {(info?.integrity_status === "MISMATCH" || info?.integrity_status === "ERROR" || !!info?.mismatched_files?.length) && (
+        <Alert tone="danger" title={info?.integrity_status === "ERROR" ? "무결성을 확인하지 못했습니다" : "원본과 일치하지 않습니다 · 다운로드 차단"}>
+          {info?.mismatched_files?.length ? <p>변경된 파일 {info.mismatched_files.length}개: {info.mismatched_files.join(", ")}. 이 버전은 내려받을 수 없습니다.</p> : <p>이 버전은 다시 검사하기 전까지 내려받을 수 없습니다.</p>}
+        </Alert>
       )}
       <p className="text-13 text-ink-3">
         SHA-256 일치는 파일의 동일성을 확인합니다. 코드의 안전성이나 게시자의
@@ -113,6 +116,7 @@ export function ModuleIntegrity({
   const [busy, setBusy] = useState(false);
   const [files, setFiles] =
     useState<components["schemas"]["IntegrityFile"][]>();
+  const [fileQ, setFileQ] = useState("");
   const params = {
     path: { owner, name },
     query: { version: version || undefined },
@@ -183,16 +187,23 @@ export function ModuleIntegrity({
       {files && (
         <details open className="mb-5 rounded-r10 border border-line bg-surface p-3">
           <summary className="cursor-pointer text-14 font-semibold">파일별 SHA-256 ({files.length})</summary>
+          <input aria-label="파일 경로 검색" placeholder="파일 경로 검색" value={fileQ} onChange={(e) => setFileQ(e.target.value)} className="mt-3 h-ctl-md w-full rounded-r6 border border-line-strong bg-surface px-3 text-14" />
           <table className="mt-3 w-full text-13">
-            <thead><tr><th className="py-1 text-left font-semibold text-ink-3">파일</th><th className="text-right font-semibold text-ink-3">크기</th><th className="text-right font-semibold text-ink-3">SHA-256</th></tr></thead>
+            <thead><tr><th className="py-1 text-left font-semibold text-ink-3">파일</th><th className="text-right font-semibold text-ink-3">크기</th><th className="text-right font-semibold text-ink-3">SHA-256</th><th className="text-right font-semibold text-ink-3">상태</th></tr></thead>
             <tbody className="block max-h-72 overflow-auto sm:table-row-group">
-              {files.map((f) => (
-                <tr key={f.path} className="border-t border-line">
-                  <td className="break-all py-2 pr-2 font-mono text-12">{f.path}</td>
-                  <td className="whitespace-nowrap pr-2 text-right tabular-nums text-ink-3">{f.size} bytes</td>
-                  <td className="py-1 text-right"><HashChip value={f.sha256} head={6} tail={6} /></td>
-                </tr>
-              ))}
+              {files.filter((f) => !fileQ || f.path.toLowerCase().includes(fileQ.toLowerCase())).map((f) => {
+                // 상태는 서버가 알려 준 변경 파일 목록(mismatched_files)에서만 가린다. 검증 전이면 표시하지 않는다.
+                const known = r.data?.integrity_status === "VERIFIED" || r.data?.integrity_status === "MISMATCH";
+                const changed = r.data?.mismatched_files?.includes(f.path);
+                return (
+                  <tr key={f.path} className="border-t border-line">
+                    <td className="break-all py-2 pr-2 font-mono text-12">{f.path}</td>
+                    <td className="whitespace-nowrap pr-2 text-right tabular-nums text-ink-3">{f.size} bytes</td>
+                    <td className="py-1 text-right"><HashChip value={f.sha256} head={6} tail={6} /></td>
+                    <td className="whitespace-nowrap pl-2 text-right text-12 font-semibold">{!known ? "" : changed ? <span className="rounded-full bg-sev-critical-bg px-2 py-0.5 text-sev-critical-fg">변경됨</span> : <span className="rounded-full bg-ok-bg px-2 py-0.5 text-ok-fg">✓ 일치</span>}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </details>
