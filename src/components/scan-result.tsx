@@ -2,10 +2,11 @@
 import { Stepper } from "./ui/stepper";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, Copy, FlaskConical, ListChecks, Repeat, Route } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, FlaskConical, ListChecks, Repeat, Route } from "lucide-react";
 import { explainScanError } from "@/api/errors";
 import { api, unwrap } from "@/api/client";
 import { useApi } from "@/api/hooks";
+import { useAuth } from "./auth";
 import { DynamicDemo } from "./dynamic-demo";
 import { RiskPaths } from "./risk-paths";
 import { ReuseEvidence } from "./reuse-evidence";
@@ -27,6 +28,7 @@ import { StatTile } from "./ui/card";
 import { Notice } from "./scan-visuals";
 import { Term } from "./ui/term";
 import { Accordion } from "./ui/accordion";
+import { buttonVariants } from "./ui/button";
 import { Pipeline, pipelineSentence, SummaryOverview } from "./scan-summary";
 import { FindingsTab, DependenciesTab, FlowsTab, SupplyOverview } from "./analysis-tabs";
 import {
@@ -62,6 +64,7 @@ function CopyId({ id }: { id: string }) {
   );
 }
 export function ScanResult({ id }: { id: string }) {
+  const { user } = useAuth();
   const [tab, setTab] = useState(0);
   const [riskOpen, setRiskOpen] = useState(false);
   const [dynamicOpen, setDynamicOpen] = useState(false);
@@ -91,29 +94,51 @@ export function ScanResult({ id }: { id: string }) {
   const s = r.data;
   return (
     <div className="page-enter">
-      <h1 className="text-32 font-bold">{s.module.name}</h1>
       {s.repository && (
-        <p className="mt-2 text-14 text-ink-2">
-          <Link
-            className="font-semibold text-brand-text hover:underline"
-            href={`/@${s.repository.owner}/${s.repository.name}`}
-          >
-            @{s.repository.owner}/{s.repository.name}
-          </Link>{" "}
-          {s.repository.version} ·{" "}
-          {s.repository.visibility === "PRIVATE" ? "비공개" : "공개"}
-          {s.status === "COMPLETED"
-            ? "로 등록됨"
-            : s.status === "FAILED"
-              ? " · 검사에 실패해 등록되지 않았습니다"
-              : " · 검사가 끝나면 등록됩니다"}
-        </p>
+        <nav aria-label="경로" className="mb-4 flex flex-wrap items-center gap-2 text-13 text-ink-3 max-sm:hidden">
+          <Link href={`/@${s.repository.owner}/${s.repository.name}`} className="hover:text-navy">모듈 {s.repository.name}</Link>
+          <ChevronRight size={14} aria-hidden />
+          <span>{s.repository.version}</span>
+          <ChevronRight size={14} aria-hidden />
+          <span aria-current="page" className="font-semibold text-ink">검사 상세</span>
+        </nav>
       )}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* 화면 제목은 디자인대로 "검사 상세". 어느 모듈인지는 제목의 접근 가능한 이름과 아래 줄에 둔다. */}
+            <h1 className="text-32 font-bold">검사 상세<span className="sr-only"> — {s.module.name}</span></h1>
+            <Badge value={s.status} />
+            {s.partial_result && <Badge value="PARTIAL" />}
+          </div>
+          {s.repository && (
+            <p className="mt-2 text-14 text-ink-2">
+              <strong className="mr-2 text-ink">{s.module.name}</strong>
+              <Link
+                className="font-semibold text-brand-text hover:underline"
+                href={`/@${s.repository.owner}/${s.repository.name}`}
+              >
+                @{s.repository.owner}/{s.repository.name}
+              </Link>{" "}
+              {s.repository.version} ·{" "}
+              {s.repository.visibility === "PRIVATE" ? "비공개" : "공개"}
+              {s.status === "COMPLETED"
+                ? "로 등록됨"
+                : s.status === "FAILED"
+                  ? " · 검사에 실패해 등록되지 않았습니다"
+                  : " · 검사가 끝나면 등록됩니다"}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <CopyId id={s.id} />
+          {s.status === "FAILED" && !s.retried_by && s.repository && user?.login.toLowerCase() === s.repository.owner.toLowerCase() && s.integrity?.integrity_status !== "MISMATCH" && (
+            <a href="#scan-retry" className={buttonVariants()}>이 소스로 다시 시도</a>
+          )}
+        </div>
+      </div>
       <DemoLabel demo={s.module.is_demo} />
       <div className="my-4 flex flex-wrap items-center gap-2">
-        <Badge value={s.status} />
-        {s.partial_result && <Badge value="PARTIAL" />}
-        <CopyId id={s.id} />
         <AttemptLinks scan={s} />
       </div>
       {r.error && <State error={r.error} retry={r.retry} />}
@@ -129,7 +154,7 @@ export function ScanResult({ id }: { id: string }) {
           </p>
         </Panel>
       )}
-      <ScanRetry scan={s} />
+      <div id="scan-retry"><ScanRetry scan={s} /></div>
       <nav
         className="my-5 flex gap-1 overflow-x-auto border-b border-line"
         aria-label="검사 결과 탭"
