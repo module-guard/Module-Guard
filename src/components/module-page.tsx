@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ChevronRight, Code2, Lock, Upload } from "lucide-react";
+import { ChevronRight, CircleAlert, CircleHelp, Code2, FlaskConical, Lock, ShieldAlert, Upload } from "lucide-react";
 import { api, unwrap } from "@/api/client";
 import { explainScanError } from "@/api/errors";
 import type { components } from "@/api/generated/schema";
@@ -199,10 +199,10 @@ function Security({ base, version }: { base: string; version: Version }) {
         </Alert>
       )}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatTile label="본체 탐지" value={s.total} sub="탐지 건수 (규칙 종류 수와 다름)" />
-        <StatTile label="Critical" value={s.critical} sub="즉시 확인 필요" />
-        <StatTile label="미분류" value={s.unknown} sub="검사 도구가 심각도를 주지 않음" />
-        <StatTile label="예제에서 별도" value={example?.total ?? 0} sub="배지·위 숫자에 포함 안 됨" />
+        <StatTile icon={<ShieldAlert size={16} aria-hidden />} label="본체 탐지" value={s.total} sub="탐지 건수 (규칙 종류 수와 다름)" />
+        <StatTile icon={<CircleAlert size={16} aria-hidden />} label="Critical" value={s.critical} sub="즉시 확인 필요" />
+        <StatTile icon={<CircleHelp size={16} aria-hidden />} label="미분류" value={s.unknown} sub="검사 도구가 심각도를 주지 않음" />
+        <StatTile icon={<FlaskConical size={16} aria-hidden />} label="예제에서 별도" value={example?.total ?? 0} sub="배지·위 숫자에 포함 안 됨" />
       </div>
       <Card
         title={<>위험도 분포 <span className="ml-1 text-13 font-normal tabular-nums text-ink-3">탐지 {s.total}</span></>}
