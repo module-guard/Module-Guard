@@ -47,11 +47,11 @@ jobs:
       RUN_LIVE_SCAN: ${{ (github.event_name == 'schedule' || inputs.live) && 'true' || 'false' }}
       RUN_DEMO: ${{ inputs.demo && 'true' || 'false' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false # nothing here pushes; keep the token out of .git/config
       - uses: ./.github/actions/no-terraform
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
@@ -110,7 +110,7 @@ jobs:
 
       - name: Upload report and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: live-smoke
           path: |

@@ -23,6 +23,8 @@ allowed = ["x terraform is not installed"]
 assert guard.check(report(("a", "expected"), ("x terraform is not installed", "skipped")), allowed) == []
 assert "unexpected skip" in guard.check(report(("a", "expected"), ("b", "skipped")), allowed)[0]
 assert "only 1 passed" in guard.check(report(("a", "expected")), allowed, 2)[0]
+flaky = guard.check(report(("a", "expected"), ("b", "flaky")), allowed)
+assert len(flaky) == 1 and "flaky" in flaky[0] and "b" in flaky[0], flaky  # passed only on retry
 assert "no tests at all" in guard.check({"suites": []}, allowed)[0]  # nothing ran is never clean
 assert guard.check(report(("a", "expected")), ["a title nobody has"]) == []  # a stale allow-list line is harmless
 
