@@ -8,7 +8,7 @@ from app.auth.visibility import require_visible_scan
 from app.models.enums import Severity
 from app.repositories.finding_repository import FindingRepository
 from app.repositories.scan_repository import ScanRepository
-from app.schemas.finding import FindingResponse
+from app.schemas.finding import FindingAggregate, FindingResponse
 from app.schemas.source_excerpt import SourceExcerpt
 from app.services.source_excerpt import SourceExcerptService
 
@@ -30,6 +30,26 @@ def list_findings(
     ScanRepository(session).get(scan_id)
     return FindingRepository(session).list(
         scan_id, limit, offset, severity, rule_id, resource_type, scanner, scope
+    )
+
+
+@router.get("/{scan_id}/findings/summary", response_model=FindingAggregate)
+def findings_summary(
+    scan_id: UUID,
+    session: SessionDep,
+    severity: Severity | None = None,
+    rule_id: str | None = Query(default=None, max_length=255),
+    resource_type: str | None = Query(default=None, max_length=255),
+    scanner: str | None = Query(default=None, max_length=64),
+    scope: Literal["MODULE", "EXAMPLE"] | None = None,
+    max_rules: int = Query(default=8, ge=1, le=100),
+    max_files: int = Query(default=6, ge=1, le=50),
+):
+    """Counts over every finding matching the same filters as the list: totals, per severity,
+    the most frequent rules and files, and a rule x file count for the shown ones."""
+    ScanRepository(session).get(scan_id)
+    return FindingRepository(session).aggregate(
+        scan_id, severity, rule_id, resource_type, scanner, scope, max_rules, max_files
     )
 
 

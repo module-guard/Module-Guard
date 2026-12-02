@@ -31,3 +31,43 @@ class FindingResponse(NormalizedFinding):
     id: UUID
     scan_id: UUID
     created_at: datetime
+
+
+class RuleCount(BaseModel):
+    rule_id: str
+    # The most severe severity among this rule's matching findings.
+    severity: Severity
+    title: str
+    count: int
+    resource_count: int
+    file_count: int
+
+
+class FileCount(BaseModel):
+    # None: findings without a file path.
+    file_path: str | None = None
+    count: int
+
+
+class FindingCell(BaseModel):
+    rule_id: str
+    file_path: str | None = None
+    count: int
+
+
+class FindingAggregate(BaseModel):
+    """Counts over ALL findings matching the filters, never over one page.
+
+    `rules` and `files` are the most frequent ones (largest first, ties by name); `cells` has a
+    count for every shown rule and shown file, so rule x file can be drawn without paging.
+    """
+
+    total: int
+    by_severity: dict[str, int] = Field(default_factory=dict)
+    rule_count: int
+    file_count: int
+    rules: list[RuleCount] = Field(default_factory=list)
+    files: list[FileCount] = Field(default_factory=list)
+    cells: list[FindingCell] = Field(default_factory=list)
+    omitted_rules: int = 0
+    omitted_files: int = 0
