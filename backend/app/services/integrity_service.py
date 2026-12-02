@@ -1,7 +1,10 @@
-from sqlalchemy import update
+from sqlalchemy import select, update
 
-from app.models import ModuleVersion
+from app.models import DownloadArtifact, ModuleVersion, Scan
 from app.models.common import utcnow
+from app.models.enums import ScanStatus
+from app.schemas.integrity import IntegrityInfo
+from app.storage.artifacts import wrapper
 from app.storage.integrity import IntegrityError
 
 
@@ -36,3 +39,31 @@ def verify_version(session, version, store):
     if not result.rowcount:
         raise IntegrityError(paths=version.mismatched_files)
     return data
+
+
+def describe(session, row) -> IntegrityInfo:
+    """The one description of a version's integrity, used by /integrity and the module detail.
+
+    download_allowed is stricter than the stored status: the scan must be COMPLETED and the
+    default ZIP, once it exists, must be VERIFIED too. Nothing here is "verified" unless the
+    stored record says so.
+    """
+    info = IntegrityInfo.of(row)
+    scan = session.get(Scan, row.scan_id) if row.scan_id else None
+    info.download_allowed = (
+        info.download_allowed and scan is not None and scan.status == ScanStatus.COMPLETED
+    )
+    if row.repository:
+        _, key = wrapper(row.repository.name, row.variables)
+        artifact = session.scalar(
+            select(DownloadArtifact).where(
+                DownloadArtifact.version_id == row.id, DownloadArtifact.request_sha256 == key
+            )
+        )
+        if artifact:
+            info.zip_sha256 = artifact.zip_sha256
+            info.artifact_integrity_status = artifact.integrity_status
+            info.download_allowed = (
+                info.download_allowed and artifact.integrity_status == "VERIFIED"
+            )
+    return info

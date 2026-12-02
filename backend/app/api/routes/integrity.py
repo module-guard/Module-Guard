@@ -7,7 +7,7 @@ from app.core.exceptions import NotFoundError
 from app.models import DownloadArtifact, ModuleVersion, Scan
 from app.models.enums import ScanStatus
 from app.schemas.integrity import IntegrityErrorResponse, IntegrityFile, IntegrityInfo
-from app.services.integrity_service import verify_version
+from app.services.integrity_service import describe, verify_version
 from app.services.social_service import find_visible_repository
 from app.storage.artifacts import wrapper
 from app.storage.integrity import IntegrityError, digest
@@ -24,28 +24,6 @@ def load(session, owner, name, user, version):
     if row is None:
         raise NotFoundError("Version not found.")
     return row
-
-
-def describe(session, row):
-    info = IntegrityInfo.of(row)
-    scan = session.get(Scan, row.scan_id) if row.scan_id else None
-    info.download_allowed = (
-        info.download_allowed and scan is not None and scan.status == ScanStatus.COMPLETED
-    )
-    if row.repository:
-        _, key = wrapper(row.repository.name, row.variables)
-        artifact = session.scalar(
-            select(DownloadArtifact).where(
-                DownloadArtifact.version_id == row.id, DownloadArtifact.request_sha256 == key
-            )
-        )
-        if artifact:
-            info.zip_sha256 = artifact.zip_sha256
-            info.artifact_integrity_status = artifact.integrity_status
-            info.download_allowed = (
-                info.download_allowed and artifact.integrity_status == "VERIFIED"
-            )
-    return info
 
 
 @router.get("/repositories/{owner}/{name}/integrity", response_model=IntegrityInfo)

@@ -41,6 +41,7 @@ from app.schemas.publish import (
 from app.schemas.scan import LatestScanSummary
 from app.schemas.social import RepositoryRef
 from app.services.allowblock_service import SourceGuard, enforce_repository, enforce_source
+from app.services.integrity_service import describe
 from app.services.lineage_service import record_new_version
 from app.storage.integrity import digest, manifest_bytes, manifest_for, read_tree, verify_tree
 from app.uploads.archive import ArchiveLimits, extract_zip
@@ -658,7 +659,11 @@ class PublishService:
                 latest_version=stored[0].version if stored else None,
                 version=(
                     VersionDetail(
-                        **summaries[selected.id].model_dump(),
+                        **{
+                            **summaries[selected.id].model_dump(),
+                            # The same description /integrity gives, so the two never disagree.
+                            "integrity": describe(session, selected),
+                        },
                         readme=selected.readme,
                         variables=selected.variables,
                         outputs=selected.outputs,

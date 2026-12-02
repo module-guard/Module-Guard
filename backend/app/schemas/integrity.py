@@ -21,6 +21,10 @@ class IntegrityInfo(BaseModel):
     integrity_status: Literal["VERIFIED", "MISMATCH", "UNVERIFIED", "ERROR"] = "UNVERIFIED"
     mismatched_files: list[str] = Field(default_factory=list)
     download_allowed: bool = False
+    # Why source_commit_sha is or is not there, so a missing value is never read as an error:
+    # PRESENT: a commit was recorded. NOT_APPLICABLE: an uploaded archive has no version-control
+    # commit. NOT_RECORDED: a remote source whose commit was not recorded for this version.
+    source_commit_status: Literal["PRESENT", "NOT_APPLICABLE", "NOT_RECORDED"] = "NOT_RECORDED"
 
     @classmethod
     def of(cls, version):
@@ -45,6 +49,14 @@ class IntegrityInfo(BaseModel):
             integrity_status=status,
             mismatched_files=version.mismatched_files or [],
             download_allowed=status == "VERIFIED" and bool(version.snapshot_sha256),
+            source_commit_status=(
+                "PRESENT"
+                if version.commit_hash
+                # An uploaded archive is stored as upload://<id>: it never had a commit.
+                else "NOT_APPLICABLE"
+                if not version.source_url or version.source_url.startswith("upload://")
+                else "NOT_RECORDED"
+            ),
         )
 
 
