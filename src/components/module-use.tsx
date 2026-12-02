@@ -351,10 +351,13 @@ export function ModuleUse({
     }
   }
 
-  const panel = (sticky: boolean) => (
+  const panel = (sticky: boolean) => {
+    // 모바일 본문에서는 코드·내려받기 버튼을 시트와 하단 바에 맡기되, 오류·내려받기 검증 결과는 항상 보인다.
+    const hide = sticky ? "max-lg:hidden" : "";
+    return (
     <section
         aria-label="사용 코드"
-        className={sticky ? "space-y-4 max-lg:hidden lg:sticky lg:top-20 lg:self-start" : "space-y-4"}
+        className={sticky ? "space-y-4 lg:sticky lg:top-20 lg:self-start" : "space-y-4"}
       >
         {problem && !problem.variable && (
           <p role="alert" className="rounded-r10 bg-sev-critical-bg px-4 py-3 text-sev-critical-fg">
@@ -366,7 +369,7 @@ export function ModuleUse({
             {preview.missing_required.length > 0 && (
               <p
                 role="status"
-                className="rounded-r10 bg-sev-medium-bg px-4 py-3 text-sev-medium-fg"
+                className={`rounded-r10 bg-sev-medium-bg px-4 py-3 text-sev-medium-fg ${hide}`}
               >
                 필수 값 {preview.missing_required.length}개가 비어 있습니다:{" "}
                 <span className="font-mono text-[12px]">
@@ -376,6 +379,7 @@ export function ModuleUse({
                 않습니다.
               </p>
             )}
+            <div className={`space-y-4 ${hide}`}>
             <CodeBlock name="main.tf" code={preview.main_tf} />
             {preview.variables_tf && (
               <>
@@ -391,8 +395,9 @@ export function ModuleUse({
                 </p>
               </>
             )}
+            </div>
             <div className="flex flex-wrap items-center gap-3">
-              <p className="text-xs text-ink-3">
+              <p className={`text-xs text-ink-3 ${hide}`}>
                 일반 변수로 생성한 파일은 검증용 ZIP에 보관됩니다. 비밀값은
                 입력하지 마세요.
               </p>
@@ -427,21 +432,21 @@ export function ModuleUse({
                   </button>
                 </p>
               )}
-              <Button type="button" disabled={busy} onClick={download}>
+              <Button type="button" className={hide} disabled={busy} onClick={download}>
                 <Download size={15} />
                 {busy ? "만드는 중…" : "zip 내려받기"}
               </Button>
-              <span className="text-xs text-ink-3">
+              <span className={`text-xs text-ink-3 ${hide}`}>
                 {preview.filename} · <code>modules/</code>에 모듈 파일(
                 {preview.version}), 루트에 위 코드
               </span>
             </div>
-            <p className="text-xs text-ink-3">
+            <p className={`text-xs text-ink-3 ${hide}`}>
               압축을 풀고 그 폴더에서 <code>terraform init</code>을 실행하면
               됩니다. 생성된 파일은 무결성 검증용 ZIP에 보관됩니다.
             </p>
             {preview.git_source && (
-              <div className="rounded-r10 border border-line bg-canvas px-4 py-3 text-13 text-ink-2">
+              <div className={`rounded-r10 border border-line bg-canvas px-4 py-3 text-13 text-ink-2 ${hide}`}>
                 <p>
                   내려받지 않고 GitHub에서 바로 쓰려면 <code>source</code>를
                   이렇게 바꿉니다(검사한 커밋에 고정).
@@ -456,7 +461,8 @@ export function ModuleUse({
           !problem && <p className="text-ink-3">코드를 만드는 중…</p>
         )}
       </section>
-  );
+    );
+  };
 
   return (
     <div className="grid gap-6 pb-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:pb-0">
