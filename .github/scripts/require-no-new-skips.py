@@ -23,7 +23,11 @@ def check(report, allowed, minimum=0):
     results = [t for suite in report["suites"] for t in tests(suite)]
     skipped = [title for title, status in results if status == "skipped"]
     passed = [title for title, status in results if status == "expected"]
+    flaky = [title for title, status in results if status == "flaky"]
     problems = []
+    if flaky:
+        # A retry hid a failure; neither a pass nor a skip, so say it instead of counting it.
+        problems.append(f"{len(flaky)} flaky test(s) passed only on retry: " + "; ".join(flaky))
     if not results:
         problems.append("the report has no tests at all")
     unexpected = [t for t in skipped if t not in allowed]
