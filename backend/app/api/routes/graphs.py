@@ -11,6 +11,7 @@ from app.repositories.scan_repository import ScanRepository
 from app.schemas.graph import (
     DependencyResponse,
     EntityResponse,
+    GraphGroupsResponse,
     GraphNeighborhoodResponse,
     GraphResponse,
 )
@@ -48,6 +49,17 @@ def get_graph_neighborhood(
     limit: Annotated[int, Query(ge=1, le=500)] = 150,
 ):
     return GraphService(session).neighborhood(scan_id, address, depth, direction, edge_type, limit)
+
+
+@router.get("/{scan_id}/graph/groups", response_model=GraphGroupsResponse)
+def get_graph_groups(
+    scan_id: UUID,
+    session: SessionDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+):
+    """Entity counts per kind (resource type, variables, outputs, modules, providers...)
+    and the dependency edges entering and leaving each kind. Aggregated in the database."""
+    return GraphService(session).groups(scan_id, limit)
 
 
 @router.get("/{scan_id}/dependencies", response_model=DependencyResponse)

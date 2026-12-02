@@ -12,12 +12,33 @@ from app.repositories.scan_repository import ScanRepository
 from app.schemas.graph import (
     DependencyResponse,
     GraphEdgeResponse,
+    GraphGroup,
+    GraphGroupsResponse,
     GraphNeighborhoodResponse,
     GraphNodeResponse,
     GraphResponse,
     ModuleDependency,
     ProviderDependency,
 )
+
+
+def group_of(entity_type: str, resource_type: str | None) -> tuple[str, str]:
+    """(key, label) of the group an entity belongs to, from database columns only."""
+    if entity_type == EntityType.RESOURCE and resource_type:
+        return f"resource:{resource_type}", f"{resource_type}.*"
+    if entity_type == EntityType.DATA and resource_type:
+        return f"data:{resource_type}", f"data.{resource_type}.*"
+    labels = {
+        EntityType.ROOT_MODULE: "root",
+        EntityType.MODULE: "module.*",
+        EntityType.VARIABLE: "var.*",
+        EntityType.OUTPUT: "output.*",
+        EntityType.LOCAL: "local.*",
+        EntityType.PROVIDER: "provider.*",
+        EntityType.REQUIRED_PROVIDER: "required_provider.*",
+    }
+    # Anything unexpected keeps its own type name rather than being folded into another group.
+    return str(entity_type), labels.get(entity_type, f"{entity_type.lower()}.*")
 
 
 class GraphService:
@@ -165,3 +186,48 @@ class GraphService:
                     )
                 )
         return DependencyResponse(modules=modules, providers=providers, analysis=scan.analysis)
+
+    def groups(self, scan_id: UUID, limit: int = 30) -> GraphGroupsResponse:
+        """Group counts of the dependency graph without loading a single node."""
+        self.scans.get(scan_id)
+        groups: dict[str, dict] = {}
+        for entity_type, resource_type, count in self.repository.node_groups(scan_id):
+            key, label = group_of(entity_type, resource_type)
+            group = groups.setdefault(
+                key,
+                {
+                    "key": key,
+                    "label": label,
+                    "entity_type": entity_type,
+                    "resource_type": resource_type,
+                    "node_count": 0,
+                    "outgoing_edges": 0,
+                    "incoming_edges": 0,
+                },
+            )
+            group["node_count"] += count
+        total_edges = unresolved = 0
+        for (
+            source_type,
+            source_resource,
+            target_type,
+            target_resource,
+            count,
+        ) in self.repository.edge_group_counts(scan_id):
+            total_edges += count
+            groups[group_of(source_type, source_resource)[0]]["outgoing_edges"] += count
+            if target_type is None:
+                unresolved += count
+            else:
+                groups[group_of(target_type, target_resource)[0]]["incoming_edges"] += count
+        ordered = sorted(groups.values(), key=lambda g: (-g["node_count"], g["label"]))
+        shown, omitted = ordered[:limit], ordered[limit:]
+        return GraphGroupsResponse(
+            total_nodes=sum(g["node_count"] for g in ordered),
+            total_edges=total_edges,
+            unresolved_edges=unresolved,
+            group_count=len(ordered),
+            groups=[GraphGroup(**g) for g in shown],
+            omitted_groups=len(omitted),
+            omitted_nodes=sum(g["node_count"] for g in omitted),
+        )

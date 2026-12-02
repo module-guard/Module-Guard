@@ -1,7 +1,7 @@
 from uuid import UUID
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, func, select
+from sqlalchemy.orm import Session, aliased
 
 from app.graphs.domain import DependencyGraph
 from app.graphs.flow_domain import FLOW_EDGE_TYPES
@@ -80,3 +80,54 @@ class GraphRepository:
                 )
             )
         )
+
+    def node_groups(self, scan_id: UUID) -> list[tuple[str, str | None, int]]:
+        """(entity_type, resource_type, count) per kind, computed in the database."""
+        rows = self.session.execute(
+            select(ParsedEntity.entity_type, ParsedEntity.resource_type, func.count())
+            .where(ParsedEntity.scan_id == scan_id)
+            .group_by(ParsedEntity.entity_type, ParsedEntity.resource_type)
+        ).all()
+        return [(str(kind), resource_type, int(n)) for kind, resource_type, n in rows]
+
+    def edge_group_counts(
+        self, scan_id: UUID
+    ) -> list[tuple[str, str | None, str | None, str | None, int]]:
+        """Dependency edges counted per (source kind, target kind); flow edges are excluded.
+
+        A target of None is an edge whose target was never resolved to a declared entity.
+        """
+        source = aliased(ParsedEntity)
+        target = aliased(ParsedEntity)
+        rows = self.session.execute(
+            select(
+                source.entity_type,
+                source.resource_type,
+                target.entity_type,
+                target.resource_type,
+                func.count(GraphEdge.id),
+            )
+            .select_from(GraphEdge)
+            .join(
+                source,
+                and_(source.scan_id == GraphEdge.scan_id, source.id == GraphEdge.source_entity_id),
+            )
+            .outerjoin(
+                target,
+                and_(target.scan_id == GraphEdge.scan_id, target.id == GraphEdge.target_entity_id),
+            )
+            .where(GraphEdge.scan_id == scan_id, GraphEdge.edge_type.not_in(FLOW_EDGE_TYPES))
+            .group_by(
+                source.entity_type, source.resource_type, target.entity_type, target.resource_type
+            )
+        ).all()
+        return [
+            (
+                str(source_type),
+                source_resource,
+                str(target_type) if target_type is not None else None,
+                target_resource,
+                int(n),
+            )
+            for source_type, source_resource, target_type, target_resource, n in rows
+        ]
