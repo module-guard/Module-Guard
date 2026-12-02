@@ -252,6 +252,47 @@ Broker 설정에 `egress_gateway_url`을 명시한 OCI 테스트 Worker는 기�
 인증 POST부터 내부 네트워크의 Broker·Worker·Gateway·Fake HTTPS upstream, 결과 저장과
 Finalizer까지 확인합니다. 이 테스트 결과는 Linux 운영 호스트 격리나 실제 OpenAI 연결을
 검증한 것으로 취급하지 않습니다.
+
+#### 격리 OCI 통합 테스트 재현
+
+- 새 Python 3.12 가상환경에 `backend/requirements.txt`와 `backend/pyproject.toml`의
+  `test` extra를 설치합니다. 테스트 TLS 인증서 생성에 필요한 `cryptography`는 기존
+  `rfc3161-client` 의존성으로 설치됩니다. 일부 패키지만 설치한 환경은 사용할 수 없습니다.
+- 격리된 테스트 전용 Docker 데몬에 `postgres:16-alpine`과 현재 소스의
+  `module-guard-api:latest` 이미지가 필요합니다. 후자는 저장소 루트에서
+  `docker build -t module-guard-api:latest backend`으로 준비할 수 있습니다. 기존 이미지의
+  태그를 덮어쓰지 않도록 공유 데몬에서 이 명령을 실행하지 마세요. 테스트는 해당 이미지에서
+  코드 해시로 구별되는 Worker 이미지를 빌드하며 `/usr/local/bin/docker`를 사용합니다.
+- 테스트는 자체 일회용 PostgreSQL과 내부 네트워크, Fake HTTPS upstream을 생성합니다.
+  실제 API 키나 사용자 DB는 제공하지 않습니다. Terraform이 없는 PATH에서 backend 디렉터리의
+  가상환경 Python으로 다음 명령을 실행합니다.
+
+  ```sh
+  env PATH=/usr/bin:/bin AI_OCI_INTEGRATION=1 .venv/bin/python -m pytest -q \
+    tests/integration/test_ai_oci_api_gateway.py
+  ```
+
+- 브라우저 변형을 포함하려면 Node·프론트 의존성·Playwright Chromium을 준비하고,
+  `NEXT_PUBLIC_API_BASE_URL=http://localhost:18998`, `NEXT_OUTPUT=server`로 프론트를 빌드해
+  `localhost:3198`에서 실행합니다. 위 pytest 명령에 `AI_BROWSER_OCI=1`과 Node 실행 파일의
+  절대 경로를 담은 `AI_BROWSER_NODE`를 추가합니다. 두 포트는 테스트 전용으로 비워 두며,
+  CORS 우회는 사용하지 않습니다.
+
+  ```sh
+  # 저장소 루트에서, 격리된 테스트 환경에만 설치·실행
+  npm ci
+  npx playwright install chromium
+  NEXT_PUBLIC_API_BASE_URL=http://localhost:18998 NEXT_OUTPUT=server npm run build
+  NEXT_OUTPUT=server npm run start -- -p 3198
+  ```
+
+현재 공통 CI의 PostgreSQL 작업은 통합 head에서 `alembic downgrade base`를 요구하므로,
+AI 데이터 보호를 위한 downgrade 거부 정책과 충돌합니다. CI 담당자가 기존 main 계보의
+downgrade 검사와 통합 head의 downgrade 거부·데이터 보존 검사를 분리해야 합니다. 또한
+AI 작업 생성 테스트는 `127.0.0.1`의 `mg_ai_test_` 접두사 DB를 요구하고, 통합 마이그레이션
+테스트에는 별도 `AI48_UNIFIED_TEST_ADMIN_URL`과 기존 AI 계보를 보존한
+`AI48_LEGACY_BACKEND`가 필요합니다. 현재 CI의 `localhost/ci` 설정만으로는 이 테스트들이
+실행되지 않거나 격리 조건을 통과하지 못합니다.
 기존 Broker의 일회성 Worker 시작 비밀은 컨테이너 환경변수로 전달되므로 Docker daemon에
 접근할 수 있는 주체는 시작 전 `inspect`로 볼 수 있습니다. Gateway 키는 이 비밀과 별개이며
 Worker에 전달되지 않습니다. 시작 비밀의 환경변수 노출 제거는 아직 구현하지 않았습니다.
