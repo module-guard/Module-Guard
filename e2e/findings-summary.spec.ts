@@ -2,7 +2,13 @@ import { test, expect, type Page } from "@playwright/test";
 import { makeZip } from "./zip";
 
 // #67 item 4 against the real isolated API: the heatmap and totals cover EVERY finding (the old client stopped at 500).
-const NAME = `fs-${Date.now().toString(36)}`;
+const STAMP = Date.now().toString(36);
+const NAME = `fs-${STAMP}`;
+const LOGIN = `fs-user-${STAMP}`;
+// A fresh account per run: uploads are limited per user per hour (upload_preflights_per_hour), and
+// dev-user already carries the rest of the suite.
+const api = process.env.PLAYWRIGHT_API_URL || "http://localhost:8000";
+
 const BUCKETS = 72; // 8 findings per public bucket in the isolated stack: 576 > the old 500-row client cap
 const MAIN =
   Array.from({ length: BUCKETS }, (_, i) =>
@@ -10,9 +16,10 @@ const MAIN =
   ).join("\n\n") + "\n";
 
 async function publish(page: Page) {
+  await page.context().addCookies([{ name: "mg_dev_login", value: LOGIN, url: api }]);
   await page.goto("/new");
   await page.getByRole("link", { name: "GitHub로 로그인" }).first().click();
-  await expect(page.getByRole("button", { name: "계정 메뉴: dev-user" })).toBeVisible();
+  await expect(page.getByRole("button", { name: `계정 메뉴: ${LOGIN}` })).toBeVisible();
   await page.getByRole("tab", { name: "zip 파일" }).click();
   await page.locator("#source-zip").setInputFiles({
     name: `${NAME}.zip`,

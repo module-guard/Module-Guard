@@ -3,7 +3,13 @@ import { makeZip } from "./zip";
 
 // #67 items 7, 8 and 10 against the real isolated API: integrity chain from the detail response,
 // comparison counts with kind/change split by the server, and a real content diff between versions.
-const NAME = `li-${Date.now().toString(36)}`;
+const STAMP = Date.now().toString(36);
+const NAME = `li-${STAMP}`;
+const LOGIN = `li-user-${STAMP}`;
+// A fresh account per run: uploads are limited per user per hour (upload_preflights_per_hour), and
+// dev-user already carries the rest of the suite.
+const api = process.env.PLAYWRIGHT_API_URL || "http://localhost:8000";
+
 const V1 = {
   "main.tf": ['resource "aws_vpc" "main" {', '  cidr_block = "10.0.0.0/16"', "}"].join("\n") + "\n",
   "variables.tf": 'variable "name" {\n  type = string\n  default = "x"\n}\n',
@@ -24,9 +30,10 @@ async function upload(page: Page, files: Record<string, string>) {
 
 test("overview integrity chain, comparison counts and a real content diff between two versions", async ({ page }) => {
   test.setTimeout(600000);
+  await page.context().addCookies([{ name: "mg_dev_login", value: LOGIN, url: api }]);
   await page.goto("/new");
   await page.getByRole("link", { name: "GitHub로 로그인" }).first().click();
-  await expect(page.getByRole("button", { name: "계정 메뉴: dev-user" })).toBeVisible();
+  await expect(page.getByRole("button", { name: `계정 메뉴: ${LOGIN}` })).toBeVisible();
   await upload(page, V1);
   await page.getByLabel("이름", { exact: true }).fill(NAME);
   const ack = page.getByLabel("비밀값이 아님을 확인했습니다");
@@ -46,7 +53,7 @@ test("overview integrity chain, comparison counts and a real content diff betwee
   page.on("request", (r) => {
     if (/\/api\/repositories\/[^/]+\/[^/]+\/integrity(\?|$)/.test(r.url())) integrityCalls.push(r.url());
   });
-  await page.goto(`/@dev-user/${NAME}`);
+  await page.goto(`/@${LOGIN}/${NAME}`);
   await expect(page.getByText("업로드는 commit이 없습니다").first()).toBeVisible();
   await expect(page.getByText("기본 ZIP").first()).toBeVisible();
   await expect(page.locator("main")).not.toContainText("아직 없음");
@@ -55,7 +62,7 @@ test("overview integrity chain, comparison counts and a real content diff betwee
 
   // --- items 8 and 10: trust tab with two real versions.
   const compare = page.waitForResponse((r) => r.url().includes("/trust/compare") && r.status() === 200);
-  await page.goto(`/@dev-user/${NAME}?tab=versions&view=trust`);
+  await page.goto(`/@${LOGIN}/${NAME}?tab=versions&view=trust`);
   const body = await (await compare).json();
   // Every key is exactly kind:change and the structured items are the same numbers.
   for (const key of Object.keys(body.counts)) expect(key).toMatch(/^(resource|edge|finding):(added|removed|modified|unchanged|uncertain)$/);

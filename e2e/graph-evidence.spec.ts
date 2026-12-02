@@ -4,6 +4,11 @@ import { makeZip } from "./zip";
 // #67 items 6 and 9 against the real isolated API: graph group counts and the stored-source excerpt.
 const STAMP = Date.now().toString(36);
 const NAME = `ge-${STAMP}`;
+const LOGIN = `ge-user-${STAMP}`;
+// A fresh account per run: uploads are limited per user per hour (upload_preflights_per_hour), and
+// dev-user already carries the rest of the suite.
+const api = process.env.PLAYWRIGHT_API_URL || "http://localhost:8000";
+
 const MAIN = [
   'resource "aws_s3_bucket" "logs" {',
   "  bucket = var.name",
@@ -17,9 +22,10 @@ const MAIN = [
 const VARIABLES = 'variable "name" {\n  type        = string\n  description = "Bucket name"\n}\n';
 
 async function publish(page: Page) {
+  await page.context().addCookies([{ name: "mg_dev_login", value: LOGIN, url: api }]);
   await page.goto("/new");
   await page.getByRole("link", { name: "GitHub로 로그인" }).first().click();
-  await expect(page.getByRole("button", { name: "계정 메뉴: dev-user" })).toBeVisible();
+  await expect(page.getByRole("button", { name: `계정 메뉴: ${LOGIN}` })).toBeVisible();
   await page.getByRole("tab", { name: "zip 파일" }).click();
   await page.locator("#source-zip").setInputFiles({
     name: `${NAME}.zip`,
