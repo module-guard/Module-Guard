@@ -1,0 +1,18 @@
+# Test titles (exact match, the spec title in the Playwright JSON report) that may be skipped
+# in the PR e2e job (ci.yml). Anything else skipped fails the job (require-no-new-skips.py).
+# Measured from the 10 skips of the main CI run 46600319011 (74 passed, 10 skipped).
+# live-smoke has its own list: live-smoke-allowed-skips.txt.
+# Opt-in demo run (RUN_DEMO); never set in PR CI.
+demo scenario 1-7 in one flow
+# Opt-in network + real Checkov (RUN_LIVE_SCAN); never set in PR CI.
+live github collection → analysis → verified download
+live registry collection → analysis → verified download
+mirror: published through the normal path, labelled, and impossible to sign in to
+live public repository through the browser
+# Terraform is removed from the runner (AGENTS.md rule 7), so its steps skip.
+use tab: fill the form, get code, download a zip that terraform accepts
+live: terraform-aws-vpc downloads into a tree that passes init and validate
+live: terraform-aws-eks downloads into a tree that passes init and validate
+# Need a hand-prepared scan id (GRAPH_AUDIT_SCAN_ID); never set in CI.
+existing VPC scan: full flow count and grouped attribute edges
+large dependency graph remains navigable without dropping nodes or edges

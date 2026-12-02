@@ -171,7 +171,16 @@ jobs:
 
       # Opt-in specs (RUN_LIVE_SCAN, RUN_DEMO, GRAPH_AUDIT_SCAN_ID) skip themselves here.
       - name: Playwright
-        run: npx playwright test --reporter=list,html
+        id: playwright
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/report.json
+        run: npx playwright test --retries=0 --reporter=list,html,json
+
+      # A skip outside the allow-list means a spec silently stopped running. The minimum is
+      # the 74 passed of main CI run 46600319011.
+      - name: Fail on unexpected skips
+        if: always() && steps.playwright.outcome != 'skipped'
+        run: python3 .github/scripts/require-no-new-skips.py test-results/report.json .github/scripts/e2e-allowed-skips.txt 74
 
       - name: Collect stack logs
         if: failure()
