@@ -24,6 +24,11 @@ class BadgeInfo(BaseModel):
     scan_status: ScanStatus | None = None
     partial_result: bool = False
     scan_id: UUID | None = None
+    # Distinct MEDIUM / LOW rules among the module-body findings of `scan_id`, counted the same
+    # way as critical_rules / high_rules. None means "not known" (no visible scan): never read
+    # it as zero, and never read a count from an unfinished scan as a clean result.
+    medium_rules: int | None = None
+    low_rules: int | None = None
 
 
 class RepositoryCard(BaseModel):
@@ -44,6 +49,12 @@ class RepositoryCard(BaseModel):
     state: Literal["PUBLISHED", "PENDING", "FAILED"]
     failure: str | None
     badge: BadgeInfo | None
+
+
+class RepositoryCount(BaseModel):
+    """How many repositories match the same filters as GET /api/repositories (before paging)."""
+
+    total: int
 
 
 class UserProfile(BaseModel):

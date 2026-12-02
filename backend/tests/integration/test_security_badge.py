@@ -78,6 +78,9 @@ def test_badge_status_and_existing_counts(stack, sessions, status, partial, crit
         "version": "v1",
         "critical_rules": critical,
         "high_rules": high,
+        # New in #67: known only for a COMPLETED scan; this fixture has no Medium/Low findings.
+        "medium_rules": 0 if status == "COMPLETED" else None,
+        "low_rules": 0 if status == "COMPLETED" else None,
         "unknown": 1,
         "total": 3,
         "scanned_at": actual["scanned_at"],

@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session, aliased, sessionmaker
 from app.auth.visibility import repository_visible_to, scan_visible_to
 from app.core.config import Settings
 from app.core.exceptions import ConflictError, NotFoundError, RateLimitedError
-from app.models import ModuleVersion, Repository, Scan, Star, User
-from app.models.enums import OriginType, ScanStatus, Visibility
+from app.models import Finding, ModuleVersion, Repository, Scan, Star, User
+from app.models.enums import OriginType, ScanStatus, Severity, Visibility
+from app.scanners.scope import MODULE
 from app.schemas.social import (
     BadgeInfo,
     ForkCreated,
@@ -25,6 +26,8 @@ from app.services.lineage_service import record_fork
 from app.uploads.limits import HourlyLimiter
 
 Sort = Literal["popular", "recent", "name"]
+# include: mirrors and everyone else; exclude: no mirrors; only: mirrors only.
+Mirror = Literal["include", "exclude", "only"]
 Kind = Literal["owned", "forked", "starred"]
 
 
@@ -171,9 +174,67 @@ class SocialService:
                     ),
                 )
             )
+        self._fill_minor_rules(session, cards)
         return cards
 
+    @staticmethod
+    def _fill_minor_rules(session: Session, cards: list[RepositoryCard]) -> None:
+        """MEDIUM/LOW rule kinds of each badge's own scan, for the whole page in one query.
+
+        Counted exactly like critical_rules/high_rules (distinct rule ids among module-body
+        findings). Only a COMPLETED scan gets a count: a missing, running or failed scan keeps
+        None, so an unfinished result can never be read as "no Medium/Low rules".
+        """
+        done = [
+            c
+            for c in cards
+            if c.badge and c.badge.scan_id and c.badge.scan_status == ScanStatus.COMPLETED
+        ]
+        scan_ids = {c.badge.scan_id for c in done}
+        if not scan_ids:
+            return
+        counts: dict[tuple[UUID, Severity], int] = {
+            (scan_id, severity): int(n)
+            for scan_id, severity, n in session.execute(
+                select(
+                    Finding.scan_id, Finding.severity, func.count(func.distinct(Finding.rule_id))
+                )
+                .where(
+                    Finding.scan_id.in_(scan_ids),
+                    Finding.scope == MODULE,
+                    Finding.severity.in_([Severity.MEDIUM, Severity.LOW]),
+                )
+                .group_by(Finding.scan_id, Finding.severity)
+            )
+        }
+        for card in done:
+            if card.badge and card.badge.scan_id:
+                card.badge.medium_rules = counts.get((card.badge.scan_id, Severity.MEDIUM), 0)
+                card.badge.low_rules = counts.get((card.badge.scan_id, Severity.LOW), 0)
+
     # ---------------------------------------------------------------- explore
+
+    @staticmethod
+    def _explore_conditions(search: str | None, provider: str | None, mirror: Mirror) -> list:
+        """The one filter shared by the list and its count, so the two cannot drift apart."""
+        conditions = [repository_visible_to(None)]
+        if search:
+            conditions.append(
+                or_(
+                    Repository.name.icontains(search, autoescape=True),
+                    Repository.description.icontains(search, autoescape=True),
+                )
+            )
+        if provider:
+            conditions.append(func.lower(Repository.provider) == provider.lower())
+        if mirror != "include":
+            mirror_owners = select(User.id).where(User.is_system.is_(True))
+            conditions.append(
+                Repository.owner_id.in_(mirror_owners)
+                if mirror == "only"
+                else Repository.owner_id.not_in(mirror_owners)
+            )
+        return conditions
 
     def explore(
         self,
@@ -183,19 +244,11 @@ class SocialService:
         search: str | None = None,
         provider: str | None = None,
         sort: Sort = "popular",
+        mirror: Mirror = "include",
     ) -> list[RepositoryCard]:
         """Public repositories with a stored version. Nobody's private work appears here."""
         with self.session_factory() as session:
-            query = select(Repository).where(repository_visible_to(None))
-            if search:
-                query = query.where(
-                    or_(
-                        Repository.name.icontains(search, autoescape=True),
-                        Repository.description.icontains(search, autoescape=True),
-                    )
-                )
-            if provider:
-                query = query.where(func.lower(Repository.provider) == provider.lower())
+            query = select(Repository).where(*self._explore_conditions(search, provider, mirror))
             order = {
                 "popular": (
                     (Repository.star_count + Repository.fork_count).desc(),
@@ -208,6 +261,23 @@ class SocialService:
                 session.scalars(query.order_by(*order, Repository.id).limit(limit).offset(offset))
             )
             return self.cards(session, rows, viewer_id)
+
+    def explore_count(
+        self,
+        search: str | None = None,
+        provider: str | None = None,
+        mirror: Mirror = "include",
+    ) -> int:
+        """Repositories matching the explore filters, before paging."""
+        with self.session_factory() as session:
+            return int(
+                session.scalar(
+                    select(func.count())
+                    .select_from(Repository)
+                    .where(*self._explore_conditions(search, provider, mirror))
+                )
+                or 0
+            )
 
     def providers(self) -> list[str]:
         with self.session_factory() as session:
