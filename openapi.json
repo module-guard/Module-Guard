@@ -1931,6 +1931,30 @@
         "title": "FileChange",
         "type": "object"
       },
+      "FileCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "file_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Path"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "FileCount",
+        "type": "object"
+      },
       "FileSide": {
         "properties": {
           "mode": {
@@ -1952,6 +1976,97 @@
           "mode"
         ],
         "title": "FileSide",
+        "type": "object"
+      },
+      "FindingAggregate": {
+        "description": "Counts over ALL findings matching the filters, never over one page.\n\n`rules` and `files` are the most frequent ones (largest first, ties by name); `cells` has a\ncount for every shown rule and shown file, so rule x file can be drawn without paging.",
+        "properties": {
+          "by_severity": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Severity",
+            "type": "object"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/FindingCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "file_count": {
+            "title": "File Count",
+            "type": "integer"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FileCount"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "omitted_files": {
+            "default": 0,
+            "title": "Omitted Files",
+            "type": "integer"
+          },
+          "omitted_rules": {
+            "default": 0,
+            "title": "Omitted Rules",
+            "type": "integer"
+          },
+          "rule_count": {
+            "title": "Rule Count",
+            "type": "integer"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleCount"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "rule_count",
+          "file_count"
+        ],
+        "title": "FindingAggregate",
+        "type": "object"
+      },
+      "FindingCell": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "file_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Path"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "count"
+        ],
+        "title": "FindingCell",
         "type": "object"
       },
       "FindingResponse": {
@@ -5185,6 +5300,43 @@
           "scan_id"
         ],
         "title": "RiskPaths",
+        "type": "object"
+      },
+      "RuleCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "file_count": {
+            "title": "File Count",
+            "type": "integer"
+          },
+          "resource_count": {
+            "title": "Resource Count",
+            "type": "integer"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "severity",
+          "title",
+          "count",
+          "resource_count",
+          "file_count"
+        ],
+        "title": "RuleCount",
         "type": "object"
       },
       "ScanAccepted": {
@@ -10195,6 +10347,161 @@
           }
         },
         "summary": "List Findings",
+        "tags": [
+          "findings"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/findings/summary": {
+      "get": {
+        "description": "Counts over every finding matching the same filters as the list: totals, per severity,\nthe most frequent rules and files, and a rule x file count for the shown ones.",
+        "operationId": "findings_summary_api_scans__scan_id__findings_summary_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Severity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rule_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rule Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resource_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resource Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scanner",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scanner"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "MODULE",
+                    "EXAMPLE"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_rules",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Max Rules",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_files",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Max Files",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingAggregate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Findings Summary",
         "tags": [
           "findings"
         ]

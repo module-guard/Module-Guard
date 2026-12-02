@@ -823,6 +823,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scans/{scan_id}/findings/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Findings Summary
+         * @description Counts over every finding matching the same filters as the list: totals, per severity,
+         *     the most frequent rules and files, and a rule x file count for the shown ones.
+         */
+        get: operations["findings_summary_api_scans__scan_id__findings_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scans/{scan_id}/flow-trace": {
         parameters: {
             query?: never;
@@ -1951,6 +1972,13 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** FileCount */
+        FileCount: {
+            /** Count */
+            count: number;
+            /** File Path */
+            file_path?: string | null;
+        };
         /** FileSide */
         FileSide: {
             /** Mode */
@@ -1959,6 +1987,50 @@ export interface components {
             sha256: string;
             /** Size */
             size: number;
+        };
+        /**
+         * FindingAggregate
+         * @description Counts over ALL findings matching the filters, never over one page.
+         *
+         *     `rules` and `files` are the most frequent ones (largest first, ties by name); `cells` has a
+         *     count for every shown rule and shown file, so rule x file can be drawn without paging.
+         */
+        FindingAggregate: {
+            /** By Severity */
+            by_severity?: {
+                [key: string]: number;
+            };
+            /** Cells */
+            cells?: components["schemas"]["FindingCell"][];
+            /** File Count */
+            file_count: number;
+            /** Files */
+            files?: components["schemas"]["FileCount"][];
+            /**
+             * Omitted Files
+             * @default 0
+             */
+            omitted_files: number;
+            /**
+             * Omitted Rules
+             * @default 0
+             */
+            omitted_rules: number;
+            /** Rule Count */
+            rule_count: number;
+            /** Rules */
+            rules?: components["schemas"]["RuleCount"][];
+            /** Total */
+            total: number;
+        };
+        /** FindingCell */
+        FindingCell: {
+            /** Count */
+            count: number;
+            /** File Path */
+            file_path?: string | null;
+            /** Rule Id */
+            rule_id: string;
         };
         /** FindingResponse */
         FindingResponse: {
@@ -3189,6 +3261,20 @@ export interface components {
              * Format: uuid
              */
             scan_id: string;
+        };
+        /** RuleCount */
+        RuleCount: {
+            /** Count */
+            count: number;
+            /** File Count */
+            file_count: number;
+            /** Resource Count */
+            resource_count: number;
+            /** Rule Id */
+            rule_id: string;
+            severity: components["schemas"]["Severity"];
+            /** Title */
+            title: string;
         };
         /** ScanAccepted */
         ScanAccepted: {
@@ -5459,6 +5545,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FindingResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    findings_summary_api_scans__scan_id__findings_summary_get: {
+        parameters: {
+            query?: {
+                severity?: components["schemas"]["Severity"] | null;
+                rule_id?: string | null;
+                resource_type?: string | null;
+                scanner?: string | null;
+                scope?: ("MODULE" | "EXAMPLE") | null;
+                max_rules?: number;
+                max_files?: number;
+            };
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingAggregate"];
                 };
             };
             /** @description Validation Error */
