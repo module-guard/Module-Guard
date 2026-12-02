@@ -90,8 +90,8 @@ export function IntegritySummary({ info, compact = false }: { info?: Info; compa
         hashes
       )}
       {(info?.integrity_status === "MISMATCH" || info?.integrity_status === "ERROR" || !!info?.mismatched_files?.length) && (
-        <Alert tone="danger" title={info?.integrity_status === "ERROR" ? "무결성을 확인하지 못했습니다" : "원본과 일치하지 않습니다 · 다운로드 차단"}>
-          {info?.mismatched_files?.length ? <p>변경된 파일 {info.mismatched_files.length}개: {info.mismatched_files.join(", ")}. 이 버전은 내려받을 수 없습니다.</p> : <p>이 버전은 다시 검사하기 전까지 내려받을 수 없습니다.</p>}
+        <Alert tone="danger" title={info?.integrity_status === "ERROR" ? "무결성을 확인하지 못했습니다" : `원본과 일치하지 않습니다${info?.download_allowed === false ? " · 다운로드 차단" : ""}`}>
+          {info?.mismatched_files?.length ? <p>변경된 파일 {info.mismatched_files.length}개: {info.mismatched_files.join(", ")}.{info?.download_allowed === false ? " 이 버전은 내려받을 수 없습니다." : ""}</p> : <p>{info?.download_allowed === false ? "이 버전은 다시 검사하기 전까지 내려받을 수 없습니다." : "무결성 다시 검사로 상태를 확인하세요."}</p>}
         </Alert>
       )}
       <p className="text-13 text-ink-3">

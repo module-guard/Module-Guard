@@ -377,6 +377,8 @@ export function ModulePage({ owner, name }: { owner: string; name: string }) {
   // 디자인(aX10M): 모바일 사용하기 탭은 입력에 집중하도록 머리의 버튼·메타를 접는다.
   // 탭 이동과 무결성 확인(사용하기 패널의 다운로드 검증 Alert)은 남긴다.
   const focusUse = group === "use" || group === "security" ? "max-sm:hidden" : "";
+  // 무결성 칩은 보안 탭의 유일한 무결성 진입점이라 모바일에서도 남긴다(사용하기 탭은 다운로드 검증 Alert에서 연다).
+  const focusMeta = group === "use" ? "max-sm:hidden" : "";
   return (
     <div className="page-enter">
       <nav aria-label="경로" className="mb-4 flex items-center gap-2 text-13 text-ink-3 max-sm:hidden">
@@ -425,7 +427,7 @@ export function ModulePage({ owner, name }: { owner: string; name: string }) {
           )}
         </div>
       </div>
-      <div className={`mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-13 text-ink-3 ${focusUse}`}>
+      <div className={`mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-13 text-ink-3 ${focusMeta}`}>
         {v && <IntegrityChip info={v.integrity} fileCount={v.file_count} onClick={() => setDrawer(true)} />}
         {v && (
           <span className="inline-flex h-ctl-sm items-center rounded-full border border-brand px-3 font-semibold text-brand-text">

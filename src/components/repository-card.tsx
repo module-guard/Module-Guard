@@ -28,8 +28,13 @@ function caption(card: Card) {
     if (card.state === "PENDING") return "검사가 끝나면 등록됩니다";
     return "아직 검사하지 않았습니다";
   }
-  if (!b.critical_rules && !b.high_rules)
+  if (!b.critical_rules && !b.high_rules) {
+    // 배지와 같은 완료 여부 기준: 끝나지 않았거나 일부만 분석한 검사의 0건은 "없음"이 아니다.
+    if (b.scan_status === "FAILED") return "검사에 실패해 결과가 확정되지 않았습니다 · 안전 보증 아님";
+    if (b.scan_status && b.scan_status !== "COMPLETED") return "분석이 끝나면 결과가 확정됩니다 · 안전 보증 아님";
+    if (b.partial_result) return "부분 분석 · 0건이 미분석 구간의 안전을 뜻하지 않습니다";
     return "분석 범위 내 Critical·High 규칙 없음 · 안전 보증 아님";
+  }
   return `Critical ${b.critical_rules}종 · High ${b.high_rules}종${b.unknown ? ` · 미분류 ${b.unknown}건` : ""} · 막대에서 제외`;
 }
 
