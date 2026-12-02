@@ -32,7 +32,7 @@ test("scan detail: heatmap cell filters the rule list, Sankey node filters flows
   test.setTimeout(300000);
   await publish(page);
   // 차트 로딩 상태(디자인 gjOYt): 응답을 잠시 늦춰 골격 카드가 보이고, 끝나면 같은 자리에 실제 히트맵이 나타난다.
-  await page.route("**/api/scans/*/findings*", async (route) => {
+  await page.route("**/api/scans/*/findings/summary*", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     await route.continue();
   });
@@ -40,7 +40,7 @@ test("scan detail: heatmap cell filters the rule list, Sankey node filters flows
   const loading = page.getByRole("status", { name: "차트 로딩" });
   await expect(loading).toBeVisible();
   await evidence(page, "gjOYt-chart-loading");
-  await page.unroute("**/api/scans/*/findings*");
+  await page.unroute("**/api/scans/*/findings/summary*");
   await expect(loading).toBeHidden({ timeout: 30000 });
   const heat = page.getByRole("region", { name: "규칙 × 파일 히트맵" });
   await expect(heat).toBeVisible();

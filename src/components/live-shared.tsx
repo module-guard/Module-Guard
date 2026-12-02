@@ -86,10 +86,13 @@ export function Pager({
   offset,
   count,
   setOffset,
+  total,
 }: {
   offset: number;
   count: number;
   setOffset: (n: number) => void;
+  /** 같은 조건의 전체 개수(알 때). 있으면 마지막 페이지를 정확히 알고 "전체 N건"을 보여 준다. */
+  total?: number;
 }) {
   // 한 페이지에 다 들어가면 페이지 넘김을 숨긴다.
   if (!offset && count < 20) return null;
@@ -103,8 +106,9 @@ export function Pager({
       </button>
       <span>
         {count ? offset + 1 : 0}–{offset + count}
+        {total != null ? ` / 전체 ${total.toLocaleString("ko-KR")}건` : ""}
       </span>
-      <button disabled={count < 20} onClick={() => setOffset(offset + 20)}>
+      <button disabled={total != null ? offset + count >= total : count < 20} onClick={() => setOffset(offset + 20)}>
         다음
       </button>
     </div>

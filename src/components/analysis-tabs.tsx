@@ -20,8 +20,6 @@ import { EmptyState, Skeleton } from "./ui/states";
 import { CodeEvidence } from "./code-evidence";
 type Severity = components["schemas"]["Severity"];
 const path = (id: string) => ({ scan_id: id });
-const heatCap = 500;
-/** 히트맵은 모든 페이지를 모아 규칙 × 파일로 센다. API는 페이지당 50건이라 반복 호출하며, 상한이 있다. */
 /** 디자인 gjOYt "차트 상태 — 로딩": 제목 + 골격 카드. 완료되면 같은 자리를 실제 차트가 채운다. */
 function ChartLoading() {
   return (
@@ -37,40 +35,34 @@ function ChartLoading() {
   );
 }
 
-function FindingHeat({ id, scanner, scope, severity, ruleId, resourceType, onPick }: { id: string; scanner: "checkov" | "source_trust"; scope: "MODULE" | "EXAMPLE"; severity?: Severity; ruleId: string; resourceType: string; onPick: (rule: string) => void }) {
+type Aggregate = components["schemas"]["FindingAggregate"];
+/** 파일 칸 이름: 이름이 겹치지 않으면 파일 이름만, 겹치면 경로를 쓴다. */
+function fileLabels(paths: (string | null)[]) {
+  const base = (p: string | null) => (p ? p.split("/").pop()! : "(파일 없음)");
+  const dup = new Set(paths.map(base).filter((n, i, all) => all.indexOf(n) !== i));
+  return new Map(paths.map((p) => [p, dup.has(base(p)) && p ? p.replace(/^\//, "") : base(p)]));
+}
+
+function FindingHeat({ summary, onPick }: { summary: { data?: Aggregate; error?: string; retry?: () => void }; onPick: (rule: string) => void }) {
   const [table, setTable] = useState(false);
-  const r = useApi(
-    async (signal) => {
-      const all: Finding[] = [];
-      for (let offset = 0; offset < heatCap; offset += 50) {
-        const page = await unwrap(
-          api.GET("/api/scans/{scan_id}/findings", {
-            signal,
-            params: { path: path(id), query: { scanner, severity, scope, rule_id: ruleId || undefined, resource_type: resourceType || undefined, limit: 50, offset } },
-          }),
-        );
-        all.push(...page);
-        if (page.length < 50) return { all, complete: true };
-      }
-      return { all, complete: false };
-    },
-    `heat:${id}:${scanner}:${scope}:${severity}:${ruleId}:${resourceType}`,
-  );
-  if (!r.data) return r.error ? <State {...r} /> : <ChartLoading />;
-  const { all, complete } = r.data;
-  if (!all.length) return null;
-  const file = (f: Finding) => (f.file_path || "(파일 없음)").split("/").pop()!;
-  const count = (key: (f: Finding) => string) => countBy(all, key);
-  const rules = count((f) => f.rule_id).slice(0, 8).map(([k]) => k);
-  const files = count(file).slice(0, 6).map(([k]) => k);
-  const cell = (rule: string, fl: string) => all.filter((f) => f.rule_id === rule && file(f) === fl).length;
-  const top = count((f) => f.rule_id)[0];
-  const topFiles = new Set(all.filter((f) => f.rule_id === top[0]).map(file)).size;
+  if (!summary.data) return summary.error ? <State {...summary} /> : <ChartLoading />;
+  const d = summary.data;
+  if (!d.total) return null;
+  const rules = (d.rules ?? []).slice(0, 8);
+  const files = (d.files ?? []).slice(0, 6);
+  if (!rules.length) return null;
+  const names = fileLabels(files.map((f) => f.file_path ?? null));
+  const cell = (rule: string, label: string) => {
+    const file = files.find((f) => names.get(f.file_path ?? null) === label);
+    return (d.cells ?? []).find((c) => c.rule_id === rule && (c.file_path ?? null) === (file?.file_path ?? null))?.count ?? 0;
+  };
+  const cols = files.map((f) => names.get(f.file_path ?? null)!);
+  const top = rules[0];
   return (
     <section aria-label="규칙 × 파일 히트맵" className="my-4 rounded-r10 border border-line bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-16 font-semibold">{top[0]}가 파일 {topFiles}곳에 {top[1]}건 몰려 있습니다</h2>
+          <h2 className="text-16 font-semibold">{top.rule_id}가 파일 {top.file_count}곳에 {top.count}건 몰려 있습니다</h2>
           <p className="mt-1 text-13 text-ink-3">규칙 × 파일 히트맵 · 칸을 누르면 해당 규칙의 탐지 목록으로 이동합니다</p>
         </div>
         <Segmented value={table ? "table" : "chart"} onChange={(v) => setTable(v === "table")} label="히트맵 보기 방식" options={[{ value: "chart", label: "차트" }, { value: "table", label: "표로 보기" }]} />
@@ -80,25 +72,26 @@ function FindingHeat({ id, scanner, scope, severity, ruleId, resourceType, onPic
           <table className="w-full text-13">
             <thead><tr><th className="py-2 text-left text-ink-3">규칙</th><th className="text-left text-ink-3">파일</th><th className="text-right text-ink-3">건수</th></tr></thead>
             <tbody>
-              {rules.flatMap((rule) => files.map((fl) => [rule, fl, cell(rule, fl)] as const)).filter(([, , n]) => n > 0).map(([rule, fl, n]) => (
+              {rules.flatMap((rule) => cols.map((fl) => [rule.rule_id, fl, cell(rule.rule_id, fl)] as const)).filter(([, , n]) => n > 0).map(([rule, fl, n]) => (
                 <tr key={rule + fl} className="border-t border-line"><td className="py-2 font-mono text-12">{rule}</td><td>{fl}</td><td className="text-right tabular-nums">{n}</td></tr>
               ))}
             </tbody>
           </table>
         ) : (
-          <Heatmap rows={rules} cols={files} cell={cell} onCell={(rule) => onPick(rule)} />
+          <Heatmap rows={rules.map((r) => r.rule_id)} cols={cols} cell={cell} onCell={(rule) => onPick(rule)} />
         )}
       </div>
       <div className="mt-4">
-        <Notice tone={complete ? "info" : "warning"} title={`집계 범위: 불러온 탐지 ${all.length}건${complete ? " (전체)" : ` · 처음 ${heatCap}건만 반영됨`}`}>
-          API가 페이지(50건)로 응답해 모든 페이지를 불러온 뒤 규칙 × 파일로 집계합니다. 위 {rules.length}개 규칙·{files.length}개 파일만 그립니다.
+        <Notice tone="info" title={`집계 범위: 탐지 ${d.total.toLocaleString("ko-KR")}건 전체`}>
+          서버가 이 조건의 모든 탐지를 센 값입니다. 위 {rules.length}개 규칙·{files.length}개 파일만 그립니다
+          {(d.omitted_rules ?? 0) > 0 || (d.omitted_files ?? 0) > 0 ? `(그 밖의 규칙 ${d.omitted_rules ?? 0}개·파일 ${d.omitted_files ?? 0}개는 목록에서 확인)` : ""}.
         </Notice>
       </div>
     </section>
   );
 }
 
-function RuleGroup({ rule, items, open }: { rule: string; items: Finding[]; open: boolean }) {
+function RuleGroup({ rule, items, open, total }: { rule: string; items: Finding[]; open: boolean; total?: { count: number; resource_count: number } }) {
   const first = items[0];
   const resources = new Set(items.map((f) => f.resource || f.file_path)).size;
   return (
@@ -108,7 +101,7 @@ function RuleGroup({ rule, items, open }: { rule: string; items: Finding[]; open
         <Badge value={first.severity} />
         <code className="text-13 text-ink-2">{rule}</code>
         <span className="min-w-0 flex-1 text-14 font-semibold">{first.title}</span>
-        <span className="text-13 text-ink-3">이 페이지: 리소스 {resources}개 · 탐지 {items.length}건</span>
+        <span className="text-13 text-ink-3">{total ? `리소스 ${total.resource_count}개 · 탐지 ${total.count}건 (이 페이지 ${items.length}건)` : `이 페이지: 리소스 ${resources}개 · 탐지 ${items.length}건`}</span>
       </summary>
       <div className="border-t border-line px-2">
         {items.map((f) => <FindingView key={f.id} finding={f} flat />)}
@@ -164,6 +157,20 @@ export function FindingsTab({
           ),
     `${id}:${scanner}:${severity}:${scope}:${offset}:${ruleId}:${resourceType}`,
   );
+  // 같은 조건의 전체 집계(서버). 히트맵·규칙 묶음 합계·페이지 총 개수가 모두 이 값을 쓴다.
+  const summary = useApi(
+    (s) =>
+      scanner === "correlation"
+        ? Promise.resolve(undefined)
+        : unwrap(
+            api.GET("/api/scans/{scan_id}/findings/summary", {
+              signal: s,
+              params: { path: path(id), query: { scanner, severity, scope, rule_id: ruleId || undefined, resource_type: resourceType || undefined, max_rules: 50, max_files: 6 } },
+            }),
+          ),
+    `summary:${id}:${scanner}:${severity}:${scope}:${ruleId}:${resourceType}`,
+  );
+  const totals = new Map((summary.data?.rules ?? []).map((x) => [x.rule_id, x]));
   const groups = scanner === "correlation" || !r.data ? [] : [...r.data.reduce((m, f) => m.set(f.rule_id, [...(m.get(f.rule_id) ?? []), f]), new Map<string, Finding[]>())];
   const field = "h-ctl-md rounded-r6 border border-line-strong bg-surface px-3 text-14 placeholder:text-ink-3 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30";
   return (
@@ -234,7 +241,7 @@ export function FindingsTab({
         </select>
       </div>
       {scanner !== "correlation" && (
-        <FindingHeat id={id} scanner={scanner} scope={scope} severity={severity} ruleId={ruleId} resourceType={resourceType} onPick={(rule) => { setRuleId(rule); setOffset(0); }} />
+        <FindingHeat summary={summary} onPick={(rule) => { setRuleId(rule); setOffset(0); }} />
       )}
       {!r.data ? (
         <State {...r} />
@@ -244,14 +251,14 @@ export function FindingsTab({
             ? r.data.map((f) => (
                 <FindingView key={f.id} finding={f} onOpen={() => setSelected(f.id)} />
               ))
-            : groups.map(([rule, items], i) => <RuleGroup key={rule} rule={rule} items={items} open={i === 0 || groups.length <= 5} />)}
+            : groups.map(([rule, items], i) => <RuleGroup key={rule} rule={rule} items={items} open={i === 0 || groups.length <= 5} total={totals.get(rule)} />)}
           {!r.data.length && (
             <EmptyState
               title={scanner === "correlation" ? "연결된 고위험 경로가 발견되지 않았습니다." : "탐지된 항목이 없습니다."}
               desc={scanner === "correlation" ? "개별 Checkov 또는 Source Trust 탐지가 존재하더라도 실제 데이터 흐름이나 dependency 근거가 없으면 상관 위험으로 생성하지 않습니다." : undefined}
             />
           )}
-          <Pager offset={offset} count={r.data.length} setOffset={setOffset} />
+          <Pager offset={offset} count={r.data.length} setOffset={setOffset} total={scanner === "correlation" ? undefined : summary.data?.total} />
         </>
       )}
       {selected && (
