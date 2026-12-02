@@ -689,6 +689,28 @@
             "title": "High Rules",
             "type": "integer"
           },
+          "low_rules": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Rules"
+          },
+          "medium_rules": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medium Rules"
+          },
           "partial_result": {
             "default": false,
             "title": "Partial Result",
@@ -4216,6 +4238,20 @@
         "title": "RepositoryCard",
         "type": "object"
       },
+      "RepositoryCount": {
+        "description": "How many repositories match the same filters as GET /api/repositories (before paging).",
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ],
+        "title": "RepositoryCount",
+        "type": "object"
+      },
       "RepositoryCreate": {
         "additionalProperties": false,
         "properties": {
@@ -7307,7 +7343,7 @@
     },
     "/api/repositories": {
       "get": {
-        "description": "Public repositories that have a stored version.",
+        "description": "Public repositories that have a stored version.\n\n`mirror` filters accounts that hold mirrors (include: all, exclude: no mirrors, only: mirrors).",
         "operationId": "explore_api_repositories_get",
         "parameters": [
           {
@@ -7381,6 +7417,21 @@
               "title": "Sort",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "mirror",
+            "required": false,
+            "schema": {
+              "default": "include",
+              "enum": [
+                "include",
+                "exclude",
+                "only"
+              ],
+              "title": "Mirror",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7452,6 +7503,89 @@
         "summary": "Create Repository",
         "tags": [
           "repositories"
+        ]
+      }
+    },
+    "/api/repositories/count": {
+      "get": {
+        "description": "Total for the same filters as GET /api/repositories, ignoring paging and sort.",
+        "operationId": "explore_count_api_repositories_count_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mirror",
+            "required": false,
+            "schema": {
+              "default": "include",
+              "enum": [
+                "include",
+                "exclude",
+                "only"
+              ],
+              "title": "Mirror",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explore Count",
+        "tags": [
+          "explore"
         ]
       }
     },

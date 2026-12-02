@@ -256,6 +256,8 @@ export interface paths {
         /**
          * Explore
          * @description Public repositories that have a stored version.
+         *
+         *     `mirror` filters accounts that hold mirrors (include: all, exclude: no mirrors, only: mirrors).
          */
         get: operations["explore_api_repositories_get"];
         put?: never;
@@ -264,6 +266,26 @@ export interface paths {
          * @description Register a prepared upload as a new repository and start its scan.
          */
         post: operations["create_repository_api_repositories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/repositories/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Explore Count
+         * @description Total for the same filters as GET /api/repositories, ignoring paging and sort.
+         */
+        get: operations["explore_count_api_repositories_count_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1393,6 +1415,10 @@ export interface components {
             critical_rules: number;
             /** High Rules */
             high_rules: number;
+            /** Low Rules */
+            low_rules?: number | null;
+            /** Medium Rules */
+            medium_rules?: number | null;
             /**
              * Partial Result
              * @default false
@@ -2734,6 +2760,14 @@ export interface components {
             updated_at: string;
             visibility: components["schemas"]["Visibility"];
         };
+        /**
+         * RepositoryCount
+         * @description How many repositories match the same filters as GET /api/repositories (before paging).
+         */
+        RepositoryCount: {
+            /** Total */
+            total: number;
+        };
         /** RepositoryCreate */
         RepositoryCreate: {
             /**
@@ -4018,6 +4052,7 @@ export interface operations {
                 search?: string | null;
                 provider?: string | null;
                 sort?: "popular" | "recent" | "name";
+                mirror?: "include" | "exclude" | "only";
             };
             header?: never;
             path?: never;
@@ -4065,6 +4100,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepositoryCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_count_api_repositories_count_get: {
+        parameters: {
+            query?: {
+                search?: string | null;
+                provider?: string | null;
+                mirror?: "include" | "exclude" | "only";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryCount"];
                 };
             };
             /** @description Validation Error */
