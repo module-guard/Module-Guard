@@ -60,7 +60,7 @@ export function IntegritySummary({ info, compact = false }: { info?: Info; compa
             {label}
           </dt>
           <dd className="min-w-0">
-            {value ? <HashChip value={value} head={10} tail={10} /> : <span className="text-13 text-ink-3">아직 없음</span>}
+            {value ? <HashChip value={value} head={10} tail={10} /> : <span className="text-13 text-ink-3">{label === "원본 Commit SHA" ? (info?.source_commit_status === "NOT_APPLICABLE" ? "업로드는 commit이 없습니다" : info?.source_commit_status === "NOT_RECORDED" ? "기록되지 않았습니다" : "아직 없음") : "아직 없음"}</span>}
           </dd>
         </div>
       ))}

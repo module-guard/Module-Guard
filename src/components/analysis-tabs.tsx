@@ -599,17 +599,21 @@ export function flowLinks(page: Pick<FlowPage, "nodes" | "edges">): SankeyLink[]
   }
   return [...m.values()];
 }
-function FlowSankey({ data, all, onLoadAll, onNode }: { data: FlowPage & { complete?: boolean }; all: boolean; onLoadAll: () => void; onNode: (g: string, side: "from" | "to") => void }) {
+type FlowChains = components["schemas"]["FlowChainSummary"];
+/** 서버가 전체 흐름에서 이어 붙인 띠. 서버 값이 없을 때(아직 배포되지 않은 서버)만 불러온 쪽 흐름에서 직접 계산한다. */
+function FlowSankey({ chains, fallback, onNode }: { chains?: FlowChains; fallback?: FlowPage; onNode: (g: string, side: "from" | "to") => void }) {
   const [table, setTable] = useState(false);
-  const links = flowLinks(data);
+  const links: SankeyLink[] = chains
+    ? (chains.links ?? []).map((l) => ({ from: l.source, to: l.target, value: l.value, kind: l.kind ?? "normal", col: l.col === 1 ? 1 : 0 }))
+    : flowLinks(fallback ?? { nodes: [], edges: [] });
   if (!links.length)
     return (
       <section aria-label="데이터 흐름 Sankey" className="my-4">
         <EmptyState title="이 조건의 흐름이 없습니다" desc="Source·Target·edge type 필터를 줄이거나 지워 보세요." />
       </section>
     );
-  const total = data.summary.total_flows ?? 0;
-  const loaded = data.edges.length;
+  const total = chains ? chains.total_flows : (fallback?.summary.total_flows ?? 0);
+  const loaded = chains ? chains.analyzed_flows : (fallback?.edges.length ?? 0);
   const partialRange = loaded < total;
   return (
     <section aria-label="데이터 흐름 Sankey" className="my-4 rounded-r10 border border-line bg-surface p-4">
@@ -634,10 +638,10 @@ function FlowSankey({ data, all, onLoadAll, onNode }: { data: FlowPage & { compl
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <Notice tone={partialRange ? "warning" : "info"} title={partialRange ? `집계 범위: 흐름 ${total}개 중 ${loaded}개만 반영됨` : `집계 범위: 흐름 ${total}개 전체`}>
+            {chains ? "서버가 이 조건의 모든 흐름을 이어 붙인 값입니다. " : "서버 집계를 받지 못해 불러온 흐름으로만 계산했습니다. "}
             한 흐름의 도착 엔티티에서 다음 흐름이 출발하는 실제 2단계 연결(entity_address로 이음)만 경유로 셉니다. 이어지는 흐름이 없으면 "여기서 끝"입니다. 불투명(opaque)·해석 불가(resolved=false)는 빗금 구간으로 남깁니다.
           </Notice>
         </div>
-        {partialRange && !all && <Button variant="secondary" onClick={onLoadAll}>전체 연결 불러오기</Button>}
       </div>
     </section>
   );
@@ -727,6 +731,17 @@ export function FlowsTab({
     },
     JSON.stringify([id, source, target, type, offset, all, list]),
   );
+  // 띠(Sankey)는 같은 조건의 모든 흐름을 서버가 이어 붙여 준다. 페이지를 모두 받아 합산하지 않는다.
+  const chains = useApi(
+    (s) =>
+      unwrap(
+        api.GET("/api/scans/{scan_id}/flow-summary", {
+          signal: s,
+          params: { path: path(id), query: { source: source || undefined, target: target || undefined, edge_type: type || undefined } },
+        }),
+      ),
+    JSON.stringify(["chains", id, source, target, type]),
+  );
   return (
     <>
       {partial && (
@@ -765,20 +780,30 @@ export function FlowsTab({
       </div>
       {view === "browse" ? (
         <>
-          {r.data && !list && (
+          {!list && (
             <>
-            <FlowSankey data={r.data} all={all} onLoadAll={() => setAll(true)} onNode={(g, side) => {
-              // 서버의 Source·Target 필터는 정확히 같은 주소만 거른다. 묶음에 주소가 하나일 때만 걸고, 여럿이면 안내만 한다.
-              const members = [...new Set((r.data?.nodes ?? []).filter((n) => groupOf(n.address) === g).map((n) => n.address))];
-              if (members.length === 1) {
-                setSource(side === "from" ? members[0] : "");
-                setTarget(side === "to" ? members[0] : "");
-                setGroupNote("");
-              } else {
-                setGroupNote(members.length > 1 ? `${g}에는 주소 ${members.length}개가 묶여 있어 하나의 필터로 걸 수 없습니다. Source·Target 검색에 주소를 입력하세요.` : "");
-              }
-              setOffset(0);
-            }} />
+            {!chains.data && !(chains.error && r.data) ? (
+              chains.error ? <State {...chains} /> : <ChartLoading />
+            ) : (
+              <FlowSankey
+                chains={chains.data}
+                fallback={r.data}
+                onNode={(g, side) => {
+                  // 서버의 Source·Target 필터는 정확히 같은 주소만 거른다. 묶음에 주소가 하나일 때만 걸고, 여럿이면 안내만 한다.
+                  const group = chains.data?.groups?.find((x) => x.label === g);
+                  const known = group ? group.address_count : [...new Set((r.data?.nodes ?? []).filter((n) => groupOf(n.address) === g).map((n) => n.address))].length;
+                  const only = group ? group.addresses?.[0] : (r.data?.nodes ?? []).find((n) => groupOf(n.address) === g)?.address;
+                  if (known === 1 && only) {
+                    setSource(side === "from" ? only : "");
+                    setTarget(side === "to" ? only : "");
+                    setGroupNote("");
+                  } else {
+                    setGroupNote(known > 1 ? `${g}에는 주소 ${known}개가 묶여 있어 하나의 필터로 걸 수 없습니다. Source·Target 검색에 주소를 입력하세요.` : "");
+                  }
+                  setOffset(0);
+                }}
+              />
+            )}
             {groupNote && <p role="status" className="my-2 text-13 text-ink-3">{groupNote}</p>}
             </>
           )}

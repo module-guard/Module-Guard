@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { FileDiff, ShieldCheck, UserRound } from "lucide-react";
 import { api, unwrap } from "@/api/client";
 import { useApi } from "@/api/hooks";
@@ -74,6 +74,7 @@ export function FileChanges({ node }: { node: Node }) {
   const [offset, setOffset] = useState(0);
   const [filter, setFilter] = useState("");
   const [q, setQ] = useState("");
+  const [openPath, setOpenPath] = useState("");
   const r = useApi(
     (signal) =>
       unwrap(
@@ -106,20 +107,30 @@ export function FileChanges({ node }: { node: Node }) {
         <>
           <div className="overflow-x-auto">
             <table className="w-full text-13">
-              <thead><tr>{["이름", "타입", "설명"].map((h) => <th key={h} className="bg-canvas px-4 py-3 text-left font-semibold text-ink-3">{h}</th>)}</tr></thead>
+              <thead><tr>{["이름", "타입", "설명", "내용"].map((h) => <th key={h} className="bg-canvas px-4 py-3 text-left font-semibold text-ink-3">{h}</th>)}</tr></thead>
               <tbody>
                 {files.map((f) => (
-                  <tr key={f.path} className="border-t border-line">
-                    <td className="px-4 py-3 font-mono text-12">{f.path}</td>
-                    <td className="px-4 py-3">{changeWords[f.change] ?? f.change}</td>
-                    <td className="px-4 py-3 font-mono text-12 text-ink-2">
-                      {f.before && <>이전 {f.before.sha256.slice(0, 8)}… · {f.before.size.toLocaleString()} B</>}
-                      {f.before && f.after && " → "}
-                      {f.after && <>이후 {f.after.sha256.slice(0, 8)}… · {f.after.size.toLocaleString()} B</>}
-                    </td>
-                  </tr>
+                  <Fragment key={f.path}>
+                    <tr className="border-t border-line">
+                      <td className="px-4 py-3 font-mono text-12">{f.path}</td>
+                      <td className="px-4 py-3">{changeWords[f.change] ?? f.change}</td>
+                      <td className="px-4 py-3 font-mono text-12 text-ink-2">
+                        {f.before && <>이전 {f.before.sha256.slice(0, 8)}… · {f.before.size.toLocaleString()} B</>}
+                        {f.before && f.after && " → "}
+                        {f.after && <>이후 {f.after.sha256.slice(0, 8)}… · {f.after.size.toLocaleString()} B</>}
+                      </td>
+                      <td className="px-4 py-3">
+                        <button type="button" aria-expanded={openPath === f.path} aria-label={`${f.path} 내용 보기`} onClick={() => setOpenPath(openPath === f.path ? "" : f.path)} className="rounded-r6 border border-line-strong bg-surface px-2 py-1 text-12 font-semibold text-brand-text hover:border-brand">
+                          {openPath === f.path ? "접기" : "내용 보기"}
+                        </button>
+                      </td>
+                    </tr>
+                    {openPath === f.path && (
+                      <tr><td colSpan={4} className="bg-canvas px-4 py-3"><ContentDiff node={node} path={f.path} /></td></tr>
+                    )}
+                  </Fragment>
                 ))}
-                {!files.length && <tr><td colSpan={3} className="px-4 py-6 text-center text-ink-3">{r.data.total ? "조건에 맞는 파일이 없습니다." : "부모 대비 변경된 파일이 없거나 비교할 부모가 없습니다."}</td></tr>}
+                {!files.length && <tr><td colSpan={4} className="px-4 py-6 text-center text-ink-3">{r.data.total ? "조건에 맞는 파일이 없습니다." : "부모 대비 변경된 파일이 없거나 비교할 부모가 없습니다."}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -132,5 +143,58 @@ export function FileChanges({ node }: { node: Node }) {
         </>
       )}
     </section>
+  );
+}
+
+const diffReasons: Record<string, string> = {
+  NO_VISIBLE_PARENT: "비교할 부모 버전이 없거나 볼 수 없어 내용을 비교할 수 없습니다.",
+  MISSING_MANIFEST: "기록된 매니페스트가 없어 내용을 비교할 수 없습니다.",
+  FORMAT_MISMATCH: "기록 형식이 달라 내용을 비교할 수 없습니다.",
+  NOT_CHANGED: "이 파일은 부모와 달라지지 않았습니다.",
+  SOURCE_UNAVAILABLE: "한쪽 버전의 저장된 소스가 없거나 검증할 수 없어 내용을 비교하지 않습니다.",
+  SOURCE_MISMATCH: "저장된 소스가 기록된 해시와 달라 내용을 보여 주지 않습니다.",
+  FILE_TOO_LARGE: "파일이 커서 내용을 비교하지 않습니다.",
+  NOT_TEXT: "텍스트 파일이 아니어서 내용을 비교하지 않습니다.",
+};
+
+/** 한 파일의 줄 단위 차이. 두 버전의 저장 소스를 서버가 검증해 읽은 것이며, 읽을 수 없으면 이유만 보여 준다. */
+function ContentDiff({ node, path }: { node: Node; path: string }) {
+  const r = useApi(
+    (signal) =>
+      unwrap(
+        api.GET("/api/repositories/{owner}/{name}/lineage/diff/content", {
+          params: { path: { owner: node.ref.owner, name: node.ref.name }, query: { path, version: node.ref.version ?? undefined } },
+          signal,
+        }),
+      ),
+    `lineage-content:${node.ref.id}:${path}`,
+  );
+  if (!r.data) return <State {...r} />;
+  const d = r.data;
+  if (!d.available)
+    return <p role="status" className="rounded-r10 border border-line bg-surface px-4 py-3 text-13 text-ink-2">{d.reason ? (diffReasons[d.reason] ?? "내용을 보여 줄 수 없습니다.") : "내용을 보여 줄 수 없습니다."}</p>;
+  return (
+    <div role="region" aria-label={`${path} 내용 차이`} className="overflow-hidden rounded-r10 bg-code-bg text-code-text">
+      <p className="border-b border-white/10 px-4 py-2 font-mono text-12 text-code-text/70">
+        {path} · +{d.additions} −{d.deletions}{d.parent?.version ? ` · ${d.parent.version} → ${d.ref.version ?? ""}` : ""}
+      </p>
+      <pre className="max-h-96 overflow-auto py-2 font-mono text-12 leading-5">
+        {(d.hunks ?? []).map((h, i) => (
+          <div key={i}>
+            <div className="px-4 text-code-text/40">@@ −{h.old_start},{h.old_lines} +{h.new_start},{h.new_lines} @@</div>
+            {(h.lines ?? []).map((l, j) => (
+              <div key={j} className={l.kind === "add" ? "bg-ok/20 px-4" : l.kind === "del" ? "bg-sev-critical/25 px-4" : "px-4"} data-kind={l.kind}>
+                <span aria-hidden className="mr-3 inline-block w-4 select-none text-code-text/50">{l.kind === "add" ? "+" : l.kind === "del" ? "−" : " "}</span>
+                <code className="whitespace-pre-wrap break-all">{l.text || " "}</code>
+                {l.masked && <span className="sr-only"> (비밀로 보이는 값은 가렸습니다)</span>}
+              </div>
+            ))}
+          </div>
+        ))}
+      </pre>
+      <p className="border-t border-white/10 px-4 py-2 text-12 text-code-text/60">
+        두 버전의 저장 소스에서 읽은 실제 차이입니다{d.truncated ? " · 길어서 앞부분만 보여 줍니다" : ""}.
+      </p>
+    </div>
   );
 }

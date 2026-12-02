@@ -57,11 +57,12 @@ test("scan detail: group summary of the dependency graph and real code evidence"
 
   // --- item 9: a finding's real lines from the stored snapshot, secrets masked.
   await page.getByRole("button", { name: /^요약/ }).click();
+  // The first risk path is selected as soon as the list loads, which already asks for its excerpt:
+  // listen before opening the accordion so the response cannot be missed.
+  const excerptResponse = page.waitForResponse((r) => r.url().includes("/source-excerpt") && r.status() === 200, { timeout: 90000 });
   await page.locator("summary").filter({ hasText: "위험 경로·코드 근거" }).click();
   const paths = page.getByRole("region", { name: "정적 위험 경로" });
   await expect(paths.getByRole("list", { name: "위험 경로 목록" })).toBeVisible({ timeout: 60000 });
-  const excerptResponse = page.waitForResponse((r) => r.url().includes("/source-excerpt") && r.status() === 200);
-  await paths.getByRole("list", { name: "위험 경로 목록" }).getByRole("button").first().click();
   const body = await (await excerptResponse).text();
   // The raw response never carries the secret-looking value, only the mask.
   expect(body).not.toContain("example-db-password");

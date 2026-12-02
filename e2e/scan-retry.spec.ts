@@ -25,6 +25,8 @@ const integrity = {
   mismatched_files: [],
   download_allowed: false,
   artifact_integrity_status: "UNVERIFIED" as const,
+  // New in #67: why a commit is or is not recorded. This fixture has one.
+  source_commit_status: "PRESENT" as const,
 };
 const failedScan = (overrides: Partial<Scan> = {}) =>
   scanFixture({
