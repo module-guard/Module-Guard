@@ -25,6 +25,9 @@ export function Explore() {
   const sort = (sorts.find(([key]) => key === query.get("sort"))?.[0] ||
     "popular") as Sort;
   const offset = Math.max(0, Number(query.get("offset")) || 0);
+  // 미러 계정의 모듈을 서버에서 걸러 낸다. "only"는 주소로만 쓸 수 있다(디자인에는 "미러 제외"만 있다).
+  const mirrorParam = query.get("mirror");
+  const mirror = mirrorParam === "exclude" || mirrorParam === "only" ? mirrorParam : "";
   const [text, setText] = useState(search);
   useEffect(() => setText(search), [search]);
   function update(changes: Record<string, string>) {
@@ -53,18 +56,36 @@ export function Explore() {
               search: search || undefined,
               provider: provider || undefined,
               sort,
+              mirror: mirror || undefined,
             },
           },
         }),
       ),
-    `explore:${search}:${provider}:${sort}:${offset}`,
+    `explore:${search}:${provider}:${sort}:${mirror}:${offset}`,
   );
+  // 같은 조건의 전체 개수. 이 호출이 실패해도(예: 아직 배포되지 않은 서버) 목록은 그대로 보인다.
+  const total = useApi(
+    (s) =>
+      unwrap(
+        api.GET("/api/repositories/count", {
+          signal: s,
+          params: {
+            query: { search: search || undefined, provider: provider || undefined, mirror: mirror || undefined },
+          },
+        }),
+      ),
+    `explore-count:${search}:${provider}:${mirror}`,
+  );
+  const known = total.data?.total;
   const setOffset = (value: number) => {
     const next = new URLSearchParams(query);
     if (value) next.set("offset", String(value));
     else next.delete("offset");
     router.replace(next.size ? `${pathname}?${next}` : pathname);
   };
+  // 전체 개수를 알면 그것으로, 모르면 가득 찬 페이지 여부로 다음 페이지를 판단한다.
+  const hasMore =
+    r.data && (known != null ? offset + r.data.length < known : r.data.length >= 20);
   const selectClass =
     "h-ctl-md w-full appearance-none sm:w-auto rounded-r6 border border-line-strong bg-surface pl-3 pr-9 text-14 text-ink focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30";
   return (
@@ -133,13 +154,33 @@ export function Explore() {
         <>
           <div className="mt-6 flex flex-wrap items-center gap-2 text-13 text-ink-3">
             <span>
-              표시 중 {r.data.length}개{r.data.length >= 20 ? " · 다음 페이지 있음" : ""}
+              표시 중 {r.data.length}개
+              {known != null
+                ? ` · 전체 ${known}개`
+                : r.data.length >= 20
+                  ? " · 다음 페이지 있음"
+                  : ""}
             </span>
             {search && (
               <Chip label={`검색: ${search}`} onClear={() => update({ q: "" })} />
             )}
             {provider && (
               <Chip label={provider} onClear={() => update({ provider: "" })} />
+            )}
+            <button
+              type="button"
+              aria-pressed={mirror === "exclude"}
+              onClick={() => update({ mirror: mirror === "exclude" ? "" : "exclude" })}
+              className={
+                mirror === "exclude"
+                  ? "inline-flex h-ctl-sm items-center rounded-full border border-brand bg-brand-soft px-3 text-13 font-semibold text-brand-text"
+                  : "inline-flex h-ctl-sm items-center rounded-full border border-line-strong bg-surface px-3 text-13 text-ink-2 hover:border-brand"
+              }
+            >
+              미러 제외
+            </button>
+            {mirror === "only" && (
+              <Chip label="미러만" onClear={() => update({ mirror: "" })} />
             )}
           </div>
           <div className="mt-3 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -149,11 +190,11 @@ export function Explore() {
           </div>
           {!r.data.length && (
             <EmptyState
-              title={search || provider ? "조건에 맞는 모듈이 없습니다." : "아직 공개된 모듈이 없습니다."}
-              desc={search || provider ? "검색어나 provider 필터를 바꿔 보세요." : undefined}
+              title={search || provider || mirror ? "조건에 맞는 모듈이 없습니다." : "아직 공개된 모듈이 없습니다."}
+              desc={search || provider || mirror ? "검색어나 필터를 바꿔 보세요." : undefined}
             />
           )}
-          {(offset > 0 || r.data.length >= 20) && (
+          {(offset > 0 || hasMore) && (
             <nav className="my-6 flex items-center justify-center gap-3" aria-label="페이지">
               <Button variant="secondary" size="sm" disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 20))}>
                 <ChevronLeft /> 이전
@@ -161,7 +202,7 @@ export function Explore() {
               <span className="text-13 text-ink-3 tabular-nums">
                 {r.data.length ? offset + 1 : 0}–{offset + r.data.length}
               </span>
-              <Button variant="secondary" size="sm" disabled={r.data.length < 20} onClick={() => setOffset(offset + 20)}>
+              <Button variant="secondary" size="sm" disabled={!hasMore} onClick={() => setOffset(offset + 20)}>
                 다음 <ChevronRight />
               </Button>
             </nav>
