@@ -56,3 +56,6 @@ PR #74의 격리 PostgreSQL·실제 OCI 브라우저 CI와 직접 관련된 워�
 
 [안전 재검사 유실 복구 예외]
 이번 작업에 한해 backend/app/services/dispatcher.py의 대기 집합·재검사 sweep 스레드와 직접 관련 테스트의 최소 변경을 허용한다. 모델·마이그레이션·설정은 변경하지 않는다.
+
+[안전 재검사 CI 복구 예외]
+이번 작업에 한해 재검사 API 계약 생성물(openapi.json, src/api/generated/schema.d.ts)의 재생성과 .github/workflows/ci.yml PostgreSQL 작업의 mg_rescan_test 생성·TEST_RESCAN_DATABASE_URL 설정만 허용한다. 다른 CI 작업과 배포 구성은 변경하지 않는다.

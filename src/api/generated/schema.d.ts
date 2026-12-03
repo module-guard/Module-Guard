@@ -1029,6 +1029,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scans/{scan_id}/rescan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rescan
+         * @description Owner-only rescan of a completed scan from its verified snapshot; the original is kept.
+         *
+         *     Same Idempotency-Key (or none) for the same source scan returns the same new scan id; a new
+         *     key starts a fresh attempt once no rescan of that version is active (409 otherwise).
+         */
+        post: operations["rescan_api_scans__scan_id__rescan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scans/{scan_id}/retry": {
         parameters: {
             query?: never;
@@ -6197,6 +6220,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GraphNeighborhoodResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rescan_api_scans__scan_id__rescan_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanAccepted"];
                 };
             };
             /** @description Validation Error */

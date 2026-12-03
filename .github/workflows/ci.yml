@@ -59,6 +59,8 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@127.0.0.1:5432/mg_ai_test_unified
       AI48_UNIFIED_TEST_ADMIN_URL: postgresql+psycopg://postgres:postgres@127.0.0.1:5432/mg_ai_test_unified
+      # test_safe_rescan_postgres.py accepts only a loopback database with exactly this name.
+      TEST_RESCAN_DATABASE_URL: postgresql+psycopg://postgres:postgres@127.0.0.1:5432/mg_rescan_test
     defaults:
       run:
         working-directory: backend
@@ -75,6 +77,10 @@ jobs:
           alembic upgrade head
           alembic current | tee "$RUNNER_TEMP/alembic-current.txt"
           grep -q "(head)" "$RUNNER_TEMP/alembic-current.txt"
+
+      - name: Create the isolated rescan test database
+        run: |
+          python -c "import psycopg; psycopg.connect('postgresql://postgres:postgres@127.0.0.1:5432/postgres', autocommit=True).execute('CREATE DATABASE mg_rescan_test')"
 
       - name: PostgreSQL tests
         run: |

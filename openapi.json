@@ -11691,6 +11691,69 @@
         ]
       }
     },
+    "/api/scans/{scan_id}/rescan": {
+      "post": {
+        "description": "Owner-only rescan of a completed scan from its verified snapshot; the original is kept.\n\nSame Idempotency-Key (or none) for the same source scan returns the same new scan id; a new\nkey starts a fresh attempt once no rescan of that version is active (409 otherwise).",
+        "operationId": "rescan_api_scans__scan_id__rescan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[\\x21-\\x7e]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rescan",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
     "/api/scans/{scan_id}/retry": {
       "post": {
         "description": "Retry the caller's failed scan from a freshly prepared source. The owner only.",
