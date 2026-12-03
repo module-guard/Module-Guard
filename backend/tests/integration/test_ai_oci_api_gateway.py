@@ -203,7 +203,11 @@ def test_authenticated_post_to_real_gateway(tmp_path, report, monkeypatch, mode)
         (certs / "upstream.py").write_text(UPSTREAM)
         key_file.chmod(0o600)
         (certs / "upstream.py").chmod(0o644)
-        hardening = ["--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true"]
+        # The fake upstream and gateway must read host-owned 0600 test keys on Linux too.
+        hardening = [
+            "--user", str(os.getuid()), "--read-only", "--cap-drop", "ALL",
+            "--security-opt", "no-new-privileges:true",
+        ]  # fmt: skip
         upstream = runtime._run([
             "create", *hardening, "--network", upstream_net, "--network-alias", "fake-openai",
             "--mount", f"type=bind,src={certs},dst=/certs,readonly", "--env",

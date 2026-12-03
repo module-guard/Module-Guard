@@ -286,13 +286,12 @@ Finalizer까지 확인합니다. 이 테스트 결과는 Linux 운영 호스트 
   NEXT_OUTPUT=server npm run start -- -p 3198
   ```
 
-현재 공통 CI의 PostgreSQL 작업은 통합 head에서 `alembic downgrade base`를 요구하므로,
-AI 데이터 보호를 위한 downgrade 거부 정책과 충돌합니다. CI 담당자가 기존 main 계보의
-downgrade 검사와 통합 head의 downgrade 거부·데이터 보존 검사를 분리해야 합니다. 또한
-AI 작업 생성 테스트는 `127.0.0.1`의 `mg_ai_test_` 접두사 DB를 요구하고, 통합 마이그레이션
-테스트에는 별도 `AI48_UNIFIED_TEST_ADMIN_URL`과 기존 AI 계보를 보존한
-`AI48_LEGACY_BACKEND`가 필요합니다. 현재 CI의 `localhost/ci` 설정만으로는 이 테스트들이
-실행되지 않거나 격리 조건을 통과하지 못합니다.
+공통 CI는 기존 main 계보의 downgrade 검사와 통합 head의 downgrade 거부·데이터 보존
+검사를 분리합니다. AI 작업 생성 테스트는 `127.0.0.1`의 `mg_ai_test_` 접두사 DB를,
+통합 마이그레이션 테스트는 별도 `AI48_UNIFIED_TEST_ADMIN_URL`을 사용합니다. 기존 AI
+계보와의 직접 비교에는 별도로 보존된 `AI48_LEGACY_BACKEND`가 필요합니다. 해당 원본이
+GitHub 저장소에서 제공되지 않으므로 현재 CI에서는 그 원본을 사용하는 테스트를 명시적으로
+제외합니다. 로컬에 원본이 있다면 해당 변수를 지정해 별도로 실행해야 합니다.
 기존 Broker의 일회성 Worker 시작 비밀은 컨테이너 환경변수로 전달되므로 Docker daemon에
 접근할 수 있는 주체는 시작 전 `inspect`로 볼 수 있습니다. Gateway 키는 이 비밀과 별개이며
 Worker에 전달되지 않습니다. 시작 비밀의 환경변수 노출 제거는 아직 구현하지 않았습니다.

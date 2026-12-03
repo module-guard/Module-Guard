@@ -8,6 +8,7 @@ if (!external) process.env.PLAYWRIGHT_API_URL ??= apiUrl;
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: process.env.PLAYWRIGHT_EXCLUDE_AI_OCI === "1" ? ["**/ai-analysis-live.spec.ts"] : [],
   timeout: 60000,
   fullyParallel: false,
   workers: 1,

@@ -32,7 +32,7 @@ from app.services.ai_oci_test_terminator import OCIProbeTerminator, TerminationE
 from app.services.ai_worker_lease import LeaseError
 
 pytest_plugins = ["tests.test_ai_oci_termination"]
-DOCKER = Path("/usr/local/bin/docker")
+DOCKER = Path("/usr/bin/docker" if sys.platform == "linux" else "/usr/local/bin/docker")
 BACKEND = Path(__file__).resolve().parents[1]
 oci = pytest.mark.skipif(os.getenv("AI_OCI_INTEGRATION") != "1", reason="explicit OCI only")
 

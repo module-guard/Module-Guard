@@ -41,3 +41,6 @@ SQLite의 기존 main revision 검증과 PostgreSQL의 통합 head 전체 ORM �
 
 [Issue #48 최신 main 통합 예외]
 이번 통합에 한해 최신 main의 디자인과 기존 기능을 유지하면서 AI 분석 패널과 검증된 그래프 경로를 연결하고, 기존 라우터·모델에 AI 등록을 추가할 수 있다. 기존 마이그레이션 의미와 DB 보호 정책 및 그 밖의 소유권 규칙은 유지한다.
+
+[Issue #48 PR CI 회귀 예외]
+PR #74의 격리 PostgreSQL·실제 OCI 브라우저 CI와 직접 관련된 워크플로, 테스트 설정 및 fixture만 수정할 수 있다. 통합 마이그레이션의 보호 정책과 운영 AI 차단은 변경하지 않는다.

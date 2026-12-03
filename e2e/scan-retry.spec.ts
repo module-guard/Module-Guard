@@ -183,6 +183,8 @@ async function mockApi(page: Page, options: Options = {}) {
       if (reply.status === 202) old = { ...old, retried_by: NEW };
       return fulfill(route, reply.json, reply.status);
     }
+    if (path.endsWith("/ai-analyses") && request.method() === "GET")
+      return fulfill(route, []);
     if (/\/(findings|correlations|entities)$/.test(path))
       return fulfill(route, []);
     throw new Error(`Unexpected API request: ${request.method()} ${path}`);

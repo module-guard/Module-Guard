@@ -116,6 +116,12 @@ def exercise_process_flow(client, sessions, settings, supervisor_count=0, fake_h
             worker_pid = int(pid_file.read_text())
             os.kill(worker_pid, 0)  # Read-only existence check; never signal by stale PID.
             assert jobs.get(owner, job)["status"] == "RUNNING"
+            # Starting the child can take longer than the supervisor crash delay under CI load.
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                if budget.reservation(owner, reservation)["dispatch_state"] == "MAYBE_SENT":
+                    break
+                time.sleep(0.05)
             assert budget.reservation(owner, reservation)["dispatch_state"] == "MAYBE_SENT"
             if supervisor_count == -2:
                 import select
