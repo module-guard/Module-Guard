@@ -47,3 +47,6 @@ PR #74의 격리 PostgreSQL·실제 OCI 브라우저 CI와 직접 관련된 워�
 
 [Terraform 반복자 데이터 흐름 분석 예외]
 이번 작업에 한해 backend/app/graphs/flow_builder.py, backend/app/parsers/hcl.py 및 필요한 경우 references.py, src/components/security-badge.tsx와 직접 관련된 테스트만 수정할 수 있다. 다른 소유권 및 보안 규칙은 유지한다.
+
+[안전 재검사 백엔드 예외]
+이번 작업에 한해 검사 API·서비스·저장소, 스냅샷 무결성 및 직접 관련 테스트의 최소 변경을 허용한다. 기존 모델과 마이그레이션은 변경하지 않는다.

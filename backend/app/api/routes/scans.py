@@ -66,3 +66,36 @@ async def retry_scan(
     dispatcher.submit(accepted.scan_id, slot_reserved=True)
     response.headers["Location"] = f"/api/scans/{accepted.scan_id}"
     return accepted
+
+
+@router.post(
+    "/{scan_id}/rescan",
+    status_code=202,
+    response_model=ScanAccepted,
+    dependencies=[Depends(verify_origin)],
+)
+async def rescan(scan_id: UUID, request: Request, response: Response, user: CurrentUser):
+    dispatcher = request.app.state.dispatcher
+    dispatcher.reserve()
+    try:
+        accepted, created = await run_in_threadpool(
+            request.app.state.scan_service.rescan, user, scan_id
+        )
+    except BaseException:
+        dispatcher.cancel_reservation()
+        raise
+    if created:
+        try:
+            dispatcher.submit(accepted.scan_id, slot_reserved=True)
+        except ScanQueueFullError:
+            await run_in_threadpool(
+                request.app.state.scan_service.mark_failed,
+                accepted.scan_id,
+                "Scan queue is unavailable.",
+                code="QueueUnavailable",
+            )
+            raise
+    else:
+        dispatcher.cancel_reservation()
+    response.headers["Location"] = f"/api/scans/{accepted.scan_id}"
+    return accepted
