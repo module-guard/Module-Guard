@@ -578,6 +578,145 @@ resource "aws_security_group" "example" {{
     assert not any(e.metadata.get("object_precision") == "instance" for e in result.edges)
 
 
+@pytest.mark.parametrize(
+    ("collection", "value", "expected_field", "conditional"),
+    [
+        ("var.rules", "ingress.value.cidr", "cidr", False),
+        ("var.rules != null ? var.rules : []", "ingress.value.cidr", "cidr", True),
+        ("var.rules != null ? [var.rules] : []", "ingress.value.cidr", "cidr", True),
+        ("var.rules == null ? [] : var.rules", "ingress.value.cidr", "cidr", True),
+        ("var.rules", 'lookup(ingress.value, "cidr", null)', "cidr", True),
+        ("local.rules", "ingress.value.cidr", "cidr", False),
+    ],
+)
+def test_unknown_dynamic_records_only_aggregate_projection(
+    tmp_path, collection, value, expected_field, conditional
+):
+    result = analyze_text(
+        tmp_path,
+        f"""variable "rules" {{}}
+locals {{ rules = var.rules }}
+resource "aws_security_group" "web" {{
+ dynamic "ingress" {{
+  for_each = {collection}
+  content {{ cidr_blocks = {value} }}
+ }}
+}}
+""",
+    )
+    aggregate = [
+        e
+        for e in result.edges
+        if e.metadata.get("object_precision") == "aggregate"
+        and e.metadata.get("iterator_projection")
+    ]
+    assert len(aggregate) == 1
+    edge = aggregate[0]
+    assert edge.metadata["source_address"] == (
+        "local.rules" if collection == "local.rules" else "var.rules"
+    )
+    assert edge.metadata["target_address"] == "aws_security_group.web.ingress.cidr_blocks"
+    assert edge.metadata["iterator_projection"] == expected_field
+    assert edge.metadata["conditional"] is conditional
+    assert edge.metadata["collection_iteration"] is True
+    assert "[0]" not in edge.metadata["target_address"]
+    assert any(d["code"] == "DYNAMIC_ITERATOR_FLOW_UNRESOLVED" for d in result.diagnostics)
+    from app.correlation.domain import PathQuality
+    from app.correlation.scoring import path_quality
+    from app.schemas.flow import FlowEdgeResponse
+
+    observed = FlowEdgeResponse(
+        id=edge.id,
+        source=edge.metadata["source_address"],
+        target=edge.metadata["target_address"],
+        type=edge.edge_type,
+        expression=edge.expression,
+        metadata=edge.metadata,
+    )
+    assert path_quality([observed]) == PathQuality.PARTIAL
+
+
+@pytest.mark.parametrize(
+    ("collection", "value"),
+    [
+        ("var.a != null ? var.a : var.b", "ingress.value.cidr"),
+        ("var.a", "other.value.cidr"),
+        ("var.a", 'lookup(ingress.value, "cidr", var.b)'),
+        ("var.a", "upper(ingress.value.cidr)"),
+        ("var.missing", "ingress.value.cidr"),
+    ],
+)
+def test_unknown_or_ambiguous_iterator_never_narrows_the_source(tmp_path, collection, value):
+    result = analyze_text(
+        tmp_path,
+        f"""variable "a" {{}}
+variable "b" {{}}
+resource "aws_security_group" "web" {{
+ dynamic "ingress" {{
+  for_each = {collection}
+  content {{ cidr_blocks = {value} }}
+ }}
+}}
+""",
+    )
+    assert not any(e.metadata.get("iterator_projection") for e in result.edges)
+    assert any(d["code"] == "DYNAMIC_ITERATOR_FLOW_UNRESOLVED" for d in result.diagnostics)
+
+
+def test_local_collection_keeps_all_conditional_candidate_sources(tmp_path):
+    result = analyze_text(
+        tmp_path,
+        """variable "choose" {}
+variable "first" {}
+variable "second" {}
+locals { rules = var.choose ? var.first : var.second }
+resource "aws_security_group" "web" {
+ dynamic "ingress" {
+  for_each = local.rules
+  content { cidr_blocks = ingress.value.cidr }
+ }
+}
+""",
+    )
+    observed = pairs(result)
+    assert ("var.first", "local.rules", "PROPAGATES_THROUGH_LOCAL") in observed
+    assert ("var.second", "local.rules", "PROPAGATES_THROUGH_LOCAL") in observed
+    assert (
+        "local.rules",
+        "aws_security_group.web.ingress.cidr_blocks",
+        "SINKS_TO_RESOURCE_ATTRIBUTE",
+    ) in observed
+    assert any(d["code"] == "DYNAMIC_ITERATOR_FLOW_UNRESOLVED" for d in result.diagnostics)
+
+
+def test_nested_shadowed_iterator_is_not_attributed_to_outer_collection(tmp_path):
+    result = analyze_text(
+        tmp_path,
+        """variable "outer" {}
+variable "inner" {}
+resource "aws_security_group" "web" {
+ dynamic "outer" {
+  iterator = item
+  for_each = var.outer
+  content {
+   description = item.value.description
+   dynamic "inner" {
+    iterator = item
+    for_each = var.inner
+    content { cidr_blocks = item.value.cidr }
+   }
+  }
+ }
+}
+""",
+    )
+    projections = [e for e in result.edges if e.metadata.get("iterator_projection")]
+    assert [(e.metadata["source_address"], e.metadata["target_address"]) for e in projections] == [
+        ("var.outer", "aws_security_group.web.outer.description")
+    ]
+    assert any(d["code"] == "DYNAMIC_ITERATOR_FLOW_UNRESOLVED" for d in result.diagnostics)
+
+
 def test_nested_attribute_indexes_align_with_reference(tmp_path):
     result = analyze_text(
         tmp_path,
