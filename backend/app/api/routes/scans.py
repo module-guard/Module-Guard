@@ -93,12 +93,20 @@ async def rescan(
     key starts a fresh attempt once no rescan of that version is active (409 otherwise).
     """
     dispatcher = request.app.state.dispatcher
-    accepted, created = await run_in_threadpool(
-        request.app.state.scan_service.rescan, user, scan_id, idempotency_key
-    )
-    if created:
+    # Refuse a full queue before any new scan is created, so a rejection leaves no stray record.
+    dispatcher.reserve()
+    try:
+        accepted, created = await run_in_threadpool(
+            request.app.state.scan_service.rescan, user, scan_id, idempotency_key
+        )
+    except BaseException:
+        dispatcher.cancel_reservation()
+        raise
+    if not created:
+        dispatcher.cancel_reservation()
+    else:
         try:
-            dispatcher.submit(accepted.scan_id)
+            dispatcher.submit(accepted.scan_id, slot_reserved=True)
         except ScanQueueFullError:
             await run_in_threadpool(
                 request.app.state.scan_service.mark_failed,

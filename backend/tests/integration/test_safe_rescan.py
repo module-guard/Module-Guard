@@ -4,6 +4,7 @@ from conftest import prepare, register, sign_in
 from sqlalchemy import select
 from test_scan_retry import ManualDispatcher
 
+from app.core.exceptions import ScanQueueFullError
 from app.models import Finding, ModuleVersion, Scan, User
 from app.models.enums import ScanStatus, Severity
 
@@ -179,20 +180,39 @@ def test_new_key_retries_failed_and_preserves_history(stack, sessions):
         assert session.get(Scan, old_id).status == ScanStatus.COMPLETED
 
 
-def test_submit_failure_and_duplicate_retrieval(stack, sessions):
+def test_full_queue_refused_without_record(stack, sessions):
+    client, old_id = ready(stack, sessions)
+    with sessions() as session:
+        count = len(session.scalars(select(Scan)).all())
+    client.app.state.dispatcher.full = True
+    endpoint = f"/api/scans/{old_id}/rescan"
+    assert client.post(endpoint, headers={"Idempotency-Key": "full"}).status_code == 503
+    with sessions() as session:
+        assert len(session.scalars(select(Scan)).all()) == count
+    client.app.state.dispatcher.full = False
+    assert client.post(endpoint, headers={"Idempotency-Key": "full"}).status_code == 202
+
+
+def test_submit_failure_after_commit_is_marked_and_retryable(stack, sessions, monkeypatch):
     client, old_id = ready(stack, sessions)
     dispatcher = client.app.state.dispatcher
-    dispatcher.full = True
+
+    def shut_down(*args, **kwargs):
+        raise ScanQueueFullError("shutting down")
+
+    monkeypatch.setattr(dispatcher, "submit", shut_down)
     endpoint = f"/api/scans/{old_id}/rescan"
-    assert client.post(endpoint, headers={"Idempotency-Key": "failed-submit"}).status_code == 503
-    response = client.post(endpoint, headers={"Idempotency-Key": "failed-submit"})
+    assert client.post(endpoint, headers={"Idempotency-Key": "lost"}).status_code == 503
+    response = client.post(endpoint, headers={"Idempotency-Key": "lost"})
     assert response.status_code == 202
+    failed_id = UUID(response.json()["scan_id"])
     with sessions() as session:
-        scan = session.get(Scan, UUID(response.json()["scan_id"]))
+        scan = session.get(Scan, failed_id)
         assert scan.status == ScanStatus.FAILED
         assert scan.analysis["failure"]["code"] == "QueueUnavailable"
-    dispatcher.full = False
-    assert client.post(endpoint, headers={"Idempotency-Key": "next"}).status_code == 202
+    monkeypatch.undo()
+    fresh = client.post(endpoint, headers={"Idempotency-Key": "next"})
+    assert fresh.status_code == 202 and fresh.json()["scan_id"] != str(failed_id)
 
 
 def test_invalid_key_is_rejected_without_record(stack, sessions):
@@ -206,7 +226,7 @@ def test_invalid_key_is_rejected_without_record(stack, sessions):
         assert len(session.scalars(select(Scan)).all()) == count
 
 
-def test_committed_but_unsubmitted_rescan_is_recovered(stack, sessions):
+def test_unsubmitted_rescan_requeued_by_startup_recovery(stack, sessions):
     # The request died after commit, before dispatch: startup recovery must requeue it.
     client, old_id = ready(stack, sessions)
     with sessions() as session:
