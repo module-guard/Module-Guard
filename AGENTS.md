@@ -44,3 +44,6 @@ SQLite의 기존 main revision 검증과 PostgreSQL의 통합 head 전체 ORM �
 
 [Issue #48 PR CI 회귀 예외]
 PR #74의 격리 PostgreSQL·실제 OCI 브라우저 CI와 직접 관련된 워크플로, 테스트 설정 및 fixture만 수정할 수 있다. 통합 마이그레이션의 보호 정책과 운영 AI 차단은 변경하지 않는다.
+
+[Terraform 반복자 데이터 흐름 분석 예외]
+이번 작업에 한해 backend/app/graphs/flow_builder.py, backend/app/parsers/hcl.py 및 필요한 경우 references.py, src/components/security-badge.tsx와 직접 관련된 테스트만 수정할 수 있다. 다른 소유권 및 보안 규칙은 유지한다.

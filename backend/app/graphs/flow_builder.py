@@ -3,6 +3,7 @@
 import re
 
 import hcl2
+from lark import Tree
 
 from app.analyzers.flow_classifiers import (
     FlowSinkClassifier,
@@ -12,7 +13,109 @@ from app.analyzers.flow_classifiers import (
 from app.graphs.domain import DependencyEdge, DependencyGraph, EdgeType
 from app.graphs.flow_domain import DataFlowResult, summarize_flows
 from app.parsers.domain import EntityType, TerraformEntity, scope_address
-from app.parsers.hcl import children, source_text
+from app.parsers.hcl import children, literal_string, source_text
+from app.parsers.references import HCLReferenceExtractor
+
+
+def _literal_collection(expression: str) -> list[tuple[str, object]] | None:
+    """Read literal tuple/map structure without evaluating Terraform expressions."""
+    text = "value = " + expression
+    try:
+        tree = hcl2.parses_to_tree(text)
+        attr = children(children(tree, "body")[0], "attribute")[0]
+        value = next(c for c in reversed(attr.children) if isinstance(c, Tree))
+
+        def read(node: Tree, depth: int = 0) -> object:
+            if depth > 8:
+                raise ValueError("collection nesting limit")
+            if node.data == "expr_term" and len(node.children) == 1:
+                child = node.children[0]
+                if isinstance(child, Tree):
+                    return read(child, depth + 1)
+            if node.data == "object":
+                result = {}
+                for entry in children(node, "object_elem"):
+                    key_node = children(entry, "object_elem_key")[0]
+                    raw = source_text(key_node, text)
+                    key = literal_string(raw)
+                    if key is None and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", raw):
+                        key = raw
+                    if key is None or key in result:
+                        raise ValueError("nonliteral or duplicate object key")
+                    entry_value = next(
+                        c
+                        for c in reversed(entry.children)
+                        if isinstance(c, Tree) and c.data != "object_elem_key"
+                    )
+                    result[key] = read(entry_value, depth + 1)
+                return result
+            if node.data == "tuple":
+                return [read(item, depth + 1) for item in children(node, "expr_term")]
+            return source_text(node, text)
+
+        collection = read(value)
+        if isinstance(collection, list):
+            return [(str(i), item) for i, item in enumerate(collection)]
+        if isinstance(collection, dict):
+            return sorted(collection.items())
+    except (ValueError, IndexError, StopIteration, TypeError):
+        return None
+    except Exception:
+        # Syntax unsupported by the parser is always treated as unresolved.
+        return None
+    return None
+
+
+def _singleton_identity_for(expression: str) -> bool:
+    """A one-element identity comprehension has no ambiguous iterator projection."""
+    return bool(
+        re.fullmatch(
+            r"\[\s*for\s+([A-Za-z_][A-Za-z0-9_-]*)\s+in\s+"
+            r"\[\s*var\.[A-Za-z_][A-Za-z0-9_-]*\s*\]\s*:\s*\1\s*\]",
+            expression,
+        )
+    )
+
+
+def _aggregate_iterator_source(expression: str) -> tuple[str, bool] | None:
+    """Recognize only a single collection or its null-guarded form; never evaluate it."""
+    name = r"(?:var|local)\.[A-Za-z_][A-Za-z0-9_-]*"
+    text = expression.strip()
+    if re.fullmatch(name, text):
+        return text, False
+    match = re.fullmatch(
+        rf"({name})\s*!=\s*null\s*\?\s*(?:\[\s*\1\s*\]|\1)\s*:\s*\[\s*\]",
+        text,
+    )
+    if match:
+        return match.group(1), True
+    match = re.fullmatch(
+        rf"({name})\s*==\s*null\s*\?\s*\[\s*\]\s*:\s*(?:\[\s*\1\s*\]|\1)",
+        text,
+    )
+    return (match.group(1), True) if match else None
+
+
+def _aggregate_iterator_field(expression: str, iterator: str) -> tuple[str | None, bool] | None:
+    """Accept simple value projections and lookup with a literal key and fallback."""
+    ident = re.escape(iterator)
+    text = expression.strip()
+    match = re.fullmatch(ident + r"\.value((?:\.[A-Za-z_][A-Za-z0-9_-]*)*)", text)
+    if match:
+        return match.group(1).lstrip(".") or None, False
+    match = re.fullmatch(
+        r"lookup\(\s*" + ident + r'\.value\s*,\s*("[^"\\]*")\s*,\s*(.*?)\s*\)',
+        text,
+    )
+    if match:
+        key = literal_string(match.group(1))
+        fallback = match.group(2).strip()
+        if key and (
+            literal_string(fallback) is not None
+            or re.fullmatch(r"(?:true|false|null|-?\d+(?:\.\d+)?)", fallback)
+        ):
+            return key, True
+    return None
 
 
 class DataFlowGraphBuilder:
@@ -69,7 +172,7 @@ class DataFlowGraphBuilder:
                     references.setdefault(edge.source_entity_id, []).append(edge)
         result = DataFlowResult()
         seen = set()
-        facts_cache: dict[str, dict] = {}
+        facts_cache: dict[tuple, dict] = {}
         limit_reported = False
 
         def endpoint(
@@ -261,8 +364,20 @@ class DataFlowGraphBuilder:
                 if source_attribute:
                     source_address += "." + source_attribute
                 expression = reference.expression or ""
-                if expression not in facts_cache:
-                    facts_cache[expression] = self.expression_facts(expression)
+                fact_key = (
+                    expression,
+                    source_entity.id if source_entity else None,
+                    source_attribute,
+                )
+                if fact_key not in facts_cache:
+                    facts_cache[fact_key] = self.expression_facts(expression)
+                    if (
+                        _singleton_identity_for(expression)
+                        and source_entity is not None
+                        and source_entity.entity_type == EntityType.VARIABLE
+                        and source_attribute is None
+                    ):
+                        facts_cache[fact_key]["collection_iteration"] = False
                 emit(
                     endpoint(
                         source_entity,
@@ -287,15 +402,235 @@ class DataFlowGraphBuilder:
                     reference.expression,
                     attribute,
                     {
-                        **facts_cache[expression],
+                        **facts_cache[fact_key],
                         "traversal": reference.metadata.get("traversal"),
                         "referenced_attribute": reference.metadata.get("target_attribute"),
                         "potential": True,
                         "object_precision": "aggregate",
                     },
                 )
+        extractor = HCLReferenceExtractor()
+        consumed_attributes = {
+            (ref.target_address, ref.target_attribute.split(".", 1)[0])
+            for ref in graph.references
+            if ref.target_attribute
+        }
+        if not graph.references:
+            consumed_attributes.update(
+                (edge.target_address, edge.metadata["target_attribute"].split(".", 1)[0])
+                for edge in graph.edges
+                if isinstance(edge.metadata.get("target_attribute"), str)
+                and edge.metadata["target_attribute"]
+            )
         for entity in graph.nodes:
-            if entity.metadata.get("attribute_scopes"):
+            if (
+                entity.entity_type in {EntityType.RESOURCE, EntityType.DATA, EntityType.MODULE}
+                and "for_each" in entity.attributes
+            ):
+                result.diagnostics.append(
+                    {
+                        "code": "RESOURCE_ITERATOR_FLOW_UNRESOLVED",
+                        "level": "warning",
+                        "file_path": entity.file_path,
+                        "line": entity.line_start,
+                        "message": "Resource or module for_each iterator flows are not expanded.",
+                    }
+                )
+            scopes = entity.metadata.get("attribute_scopes") or {}
+            blocks = entity.metadata.get("dynamic_blocks") or {}
+            if not scopes:
+                continue
+            pending = []
+            supported = (
+                bool(blocks)
+                and len(set(blocks.values())) == len(blocks)
+                and entity.entity_type in {EntityType.RESOURCE, EntityType.DATA}
+            )
+            if any((entity.address, label) in consumed_attributes for label in blocks.values()):
+                # Consumers use normalized attribute paths; connecting them to a
+                # specific dynamic instance would invent an index correspondence.
+                supported = False
+            covered = set()
+            # Nested scopes, unknown block metadata and complex expressions remain partial.
+            for prefix, label in blocks.items():
+                if not supported or not re.fullmatch(r"dynamic\[\d+\]\.", prefix):
+                    supported = False
+                    break
+                collection = _literal_collection(entity.attributes.get(prefix + "for_each", ""))
+                content_prefix = prefix + "content[0]."
+                if any(
+                    key.startswith(prefix)
+                    and key not in {prefix + "for_each", prefix + "iterator"}
+                    and not key.startswith(content_prefix)
+                    for key in entity.attributes
+                ):
+                    supported = False
+                    break
+                fields = {
+                    k: v for k, v in entity.attributes.items() if k.startswith(content_prefix)
+                }
+                covered.update(fields)
+                if collection is None or len(collection) > 128 or not fields:
+                    supported = False
+                    break
+                iterator = entity.attributes.get(prefix + "iterator", label).strip()
+                if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", iterator):
+                    supported = False
+                    break
+                for attribute, expression in fields.items():
+                    if (
+                        scopes.get(attribute) != [iterator]
+                        or "." in attribute[len(content_prefix) :]
+                    ):
+                        supported = False
+                        break
+                    expression = expression.strip()
+                    match = re.fullmatch(
+                        re.escape(iterator) + r"\.(key|value)((?:\.[A-Za-z_][A-Za-z0-9_-]*)*)",
+                        expression,
+                    )
+                    for index, (key, item) in enumerate(collection):
+                        value = item
+                        if match:
+                            if match.group(1) == "key":
+                                if match.group(2):
+                                    supported = False
+                                continue  # literal collection keys have no incoming data flow
+                            for part in filter(None, match.group(2).split(".")):
+                                if not isinstance(value, dict) or part not in value:
+                                    supported = False
+                                    break
+                                value = value[part]
+                        else:
+                            value = expression
+                        if not supported or not isinstance(value, str):
+                            supported = False
+                            break
+                        if literal_string(value) is not None or re.fullmatch(
+                            r"(?:true|false|null|-?\d+(?:\.\d+)?)", value
+                        ):
+                            continue
+                        if not re.fullmatch(
+                            r"[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)+", value
+                        ):
+                            supported = False
+                            break
+                        refs = extractor.extract(
+                            entity.address,
+                            value,
+                            attribute,
+                            entity.metadata.get("module_path", []),
+                        )
+                        if len(refs) != 1 or refs[0].target_address not in by_address:
+                            supported = False
+                            break
+                        source = by_address[refs[0].target_address]
+                        if source.entity_type not in {
+                            EntityType.VARIABLE,
+                            EntityType.RESOURCE,
+                            EntityType.DATA,
+                        } or (
+                            source.entity_type == EntityType.VARIABLE and refs[0].target_attribute
+                        ):
+                            supported = False
+                            break
+                        target_attr = label + "." + attribute[len(content_prefix) :]
+                        target_address = (
+                            entity.address
+                            + f".{label}[{index}]."
+                            + attribute[len(content_prefix) :]
+                        )
+                        pending.append(
+                            (source, refs[0], target_attr, target_address, expression, key)
+                        )
+                    if not supported:
+                        break
+                if not supported:
+                    break
+            supported = supported and set(scopes) == covered
+            if supported:
+                for source, ref, target_attr, target_address, expression, key in pending:
+                    source_attr = ref.target_attribute
+                    emit(
+                        endpoint(
+                            source,
+                            source.address + ("." + source_attr if source_attr else ""),
+                            source_attr,
+                        ),
+                        endpoint(entity, target_address, target_attr),
+                        "SINKS_TO_RESOURCE_ATTRIBUTE"
+                        if entity.entity_type == EntityType.RESOURCE
+                        else "FLOWS_TO",
+                        expression,
+                        target_attr,
+                        {
+                            "traversal": ref.traversal,
+                            "referenced_attribute": source_attr,
+                            "potential": True,
+                            "object_precision": "instance",
+                            "iterator_key": key,
+                        },
+                    )
+            else:
+                # Unknown cardinality is never expanded. Add only proven aggregate
+                # projections and retain the incomplete-analysis diagnostic below.
+                if entity.entity_type in {EntityType.RESOURCE, EntityType.DATA}:
+                    for prefix, label in blocks.items():
+                        if not re.fullmatch(r"dynamic\[\d+\]\.", prefix):
+                            continue
+                        source_spec = _aggregate_iterator_source(
+                            entity.attributes.get(prefix + "for_each", "")
+                        )
+                        if source_spec is None:
+                            continue
+                        source_expression, guarded = source_spec
+                        refs = extractor.extract(
+                            entity.address,
+                            source_expression,
+                            prefix + "for_each",
+                            entity.metadata.get("module_path", []),
+                        )
+                        if len(refs) != 1:
+                            continue
+                        source = by_address.get(refs[0].target_address)
+                        if source is None or source.entity_type not in {
+                            EntityType.VARIABLE,
+                            EntityType.LOCAL,
+                        }:
+                            continue
+                        iterator = entity.attributes.get(prefix + "iterator", label).strip()
+                        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", iterator):
+                            continue
+                        content_prefix = prefix + "content[0]."
+                        for attribute, expression in entity.attributes.items():
+                            if (
+                                not attribute.startswith(content_prefix)
+                                or "." in attribute[len(content_prefix) :]
+                                or scopes.get(attribute) != [iterator]
+                            ):
+                                continue
+                            projection = _aggregate_iterator_field(expression, iterator)
+                            if projection is None:
+                                continue
+                            field, fallback = projection
+                            target_attr = label + "." + attribute[len(content_prefix) :]
+                            emit(
+                                endpoint(source, source.address, None),
+                                endpoint(entity, entity.address + "." + target_attr, target_attr),
+                                "SINKS_TO_RESOURCE_ATTRIBUTE"
+                                if entity.entity_type == EntityType.RESOURCE
+                                else "FLOWS_TO",
+                                expression,
+                                target_attr,
+                                {
+                                    "collection_iteration": True,
+                                    "conditional": guarded or fallback,
+                                    "referenced_attribute": field,
+                                    "iterator_projection": field,
+                                    "object_precision": "aggregate",
+                                    "potential": True,
+                                },
+                            )
                 result.diagnostics.append(
                     {
                         "code": "DYNAMIC_ITERATOR_FLOW_UNRESOLVED",

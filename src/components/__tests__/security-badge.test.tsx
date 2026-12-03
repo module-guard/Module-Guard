@@ -1,10 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FailedCard } from "../profile";
 import { SecurityBadge } from "../security-badge";
 import { RepositoryCard, type Card } from "../repository-card";
 
+vi.mock("../ui/tooltip", () => ({
+  Tooltip: ({ children, content }: { children: ReactNode; content: string }) =>
+    createElement("span", { "data-tooltip": content }, children),
+}));
+
 describe("security badge completeness", () => {
+  it("explains partial results without claiming a particular cause", () => {
+    const html = renderToStaticMarkup(
+      <SecurityBadge scanStatus="COMPLETED" partialResult criticalRules={0} highRules={2} />,
+    );
+    expect(html).toContain("주의 2종 · 부분 분석");
+    expect(html).toContain("범위 또는 정밀도에 제한");
+    expect(html).not.toContain("일부 파일 또는 도구의 분석 결과가 누락");
+  });
   it.each([
     ["COMPLETED", false, 0, 0, "Critical·High 없음"],
     ["COMPLETED", true, 0, 0, "부분 분석"],
