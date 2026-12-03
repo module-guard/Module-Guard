@@ -214,6 +214,7 @@ class HCLTerraformParser(TerraformParser):
         *,
         scopes: dict[str, list[str]] | None = None,
         bound: list[str] | None = None,
+        dynamic_blocks: dict[str, str] | None = None,
     ) -> dict[str, str]:
         bound = bound or []
         attributes = {}
@@ -245,8 +246,17 @@ class HCLTerraformParser(TerraformParser):
                         iterator = source_text(attribute.children[-1], text)
                 # Iterator is not in scope in for_each. Apply it only to nested content blocks.
                 dynamic_prefix = f"{prefix}{kind}[{index}]."
+                if dynamic_blocks is not None and names:
+                    label = literal_string(source_text(names[0], text))
+                    if label:
+                        dynamic_blocks[dynamic_prefix] = label
                 direct = self._attributes(
-                    block_body, text, dynamic_prefix, scopes=scopes, bound=bound
+                    block_body,
+                    text,
+                    dynamic_prefix,
+                    scopes=scopes,
+                    bound=bound,
+                    dynamic_blocks=dynamic_blocks,
                 )
                 attributes.update(direct)
                 if iterator and scopes is not None:
@@ -256,7 +266,12 @@ class HCLTerraformParser(TerraformParser):
                 continue
             attributes.update(
                 self._attributes(
-                    block_body, text, f"{prefix}{kind}[{index}].", scopes=scopes, bound=nested_bound
+                    block_body,
+                    text,
+                    f"{prefix}{kind}[{index}].",
+                    scopes=scopes,
+                    bound=nested_bound,
+                    dynamic_blocks=dynamic_blocks,
                 )
             )
         return attributes
@@ -278,8 +293,13 @@ class HCLTerraformParser(TerraformParser):
             ]
             body = children(block, "body")[0]
             attribute_scopes: dict[str, list[str]] = {}
-            attributes = self._attributes(body, text, scopes=attribute_scopes)
+            dynamic_blocks: dict[str, str] = {}
+            attributes = self._attributes(
+                body, text, scopes=attribute_scopes, dynamic_blocks=dynamic_blocks
+            )
             metadata = {"module_path": [], "attribute_scopes": attribute_scopes}
+            if dynamic_blocks:
+                metadata["dynamic_blocks"] = dynamic_blocks
             if kind == "terraform":
                 for required in children(body, "block"):
                     if (

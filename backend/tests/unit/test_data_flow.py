@@ -309,6 +309,228 @@ resource "aws_security_group" "web" {
     assert not any(s.startswith("ingress") for s, _, _ in pairs(result))
 
 
+@pytest.mark.parametrize(
+    ("collection", "iterator", "keys"),
+    [
+        ("[{cidr=var.a, ignored=var.b}, {cidr=var.b, ignored=var.a}]", "ingress", ["0", "1"]),
+        ("{first={cidr=var.a}, second={cidr=var.b}}", "rule", ["first", "second"]),
+    ],
+)
+def test_literal_dynamic_iterator_projects_fields_without_cross_instance_edges(
+    tmp_path, collection, iterator, keys
+):
+    explicit = f"iterator = {iterator}\n" if iterator != "ingress" else ""
+    result = analyze_text(
+        tmp_path,
+        f"""variable "a" {{}}
+variable "b" {{}}
+resource "aws_security_group" "web" {{
+ dynamic "ingress" {{
+  for_each = {collection}
+  {explicit}content {{
+   cidr_blocks = {iterator}.value.cidr
+   description = {iterator}.key
+  }}
+ }}
+}}
+""",
+    )
+    edges = [e for e in result.edges if e.edge_type == "SINKS_TO_RESOURCE_ATTRIBUTE"]
+    assert [
+        (e.metadata["source_address"], e.metadata["target_address"], e.metadata["iterator_key"])
+        for e in edges
+    ] == [
+        ("var.a", "aws_security_group.web.ingress[0].cidr_blocks", keys[0]),
+        ("var.b", "aws_security_group.web.ingress[1].cidr_blocks", keys[1]),
+    ]
+    assert not any(d["code"] == "DYNAMIC_ITERATOR_FLOW_UNRESOLVED" for d in result.diagnostics)
+
+
+@pytest.mark.parametrize(
+    "dynamic",
+    [
+        "for_each = var.rules\n content { cidr_blocks = ingress.value.cidr }",
+        "for_each = [{cidr=var.a}]\n content { cidr_blocks = upper(ingress.value.cidr) }",
+        "for_each = [{cidr=var.a}]\n content { cidr_blocks = ingress.value.missing }",
+        'for_each = [{cidr=var.a}]\n content { dynamic "nested" { for_each = [1]\n content { value = nested.value } } }',
+    ],
+)
+def test_unresolved_dynamic_never_claims_complete_or_emits_partial_instance_edges(
+    tmp_path, dynamic
+):
+    result = analyze_text(
+        tmp_path,
+        f"""variable "a" {{}}
+variable "rules" {{}}
+resource "aws_security_group" "web" {{
+ dynamic "ingress" {{ {dynamic} }}
+}}
+""",
+    )
+    assert any(d["code"] == "DYNAMIC_ITERATOR_FLOW_UNRESOLVED" for d in result.diagnostics)
+    assert not any(".ingress[" in e.metadata["target_address"] for e in result.edges)
+
+
+def test_literal_dynamic_stage_becomes_complete_but_unknown_stays_partial(tmp_path):
+    from uuid import uuid4
+
+    from app.schemas.analysis import StageStatus
+    from app.services.analysis_service import StaticAnalysisService
+
+    file = tmp_path / "main.tf"
+    file.write_text("""variable "a" {}
+resource "aws_security_group" "web" {
+ dynamic "ingress" {
+  for_each = [{cidr=var.a}]
+  content { cidr_blocks = ingress.value.cidr }
+ }
+}
+""")
+    complete = StaticAnalysisService().run(tmp_path, uuid4()).summary
+    assert complete.stages["data_flow"].status == StageStatus.COMPLETED
+    file.write_text(file.read_text().replace("[{cidr=var.a}]", "var.a"))
+    partial = StaticAnalysisService().run(tmp_path, uuid4()).summary
+    assert partial.stages["data_flow"].status == StageStatus.PARTIAL
+
+
+def test_singleton_identity_for_is_precise_but_multiple_items_remain_partial(tmp_path):
+    single = analyze_text(
+        tmp_path,
+        """variable "a" {}
+locals { ids = [for item in [var.a] : item] }
+""",
+    )
+    assert ("var.a", "local.ids", "PROPAGATES_THROUGH_LOCAL") in pairs(single)
+    assert not any(d["code"] == "COLLECTION_FLOW_AGGREGATED" for d in single.diagnostics)
+    assert single.edges[0].metadata["collection_iteration"] is False
+
+    multiple = analyze_text(
+        tmp_path,
+        """variable "a" {}
+variable "b" {}
+locals { ids = [for item in [var.a, var.b] : item] }
+""",
+    )
+    assert any(d["code"] == "COLLECTION_FLOW_AGGREGATED" for d in multiple.diagnostics)
+    missing = analyze_text(tmp_path, "locals { ids = [for item in [var.missing] : item] }")
+    assert any(d["code"] == "COLLECTION_FLOW_AGGREGATED" for d in missing.diagnostics)
+
+
+def test_dynamic_resource_attribute_is_traced_and_map_order_is_stable(tmp_path):
+    result = analyze_text(
+        tmp_path,
+        """resource "aws_subnet" "first" {}
+resource "aws_subnet" "second" {}
+resource "aws_security_group" "web" {
+ dynamic "ingress" {
+  for_each = {z={cidr=aws_subnet.second.cidr_block}, a={cidr=aws_subnet.first.cidr_block}}
+  content { cidr_blocks = ingress.value.cidr }
+ }
+}
+""",
+    )
+    edges = [e for e in result.edges if e.edge_type == "SINKS_TO_RESOURCE_ATTRIBUTE"]
+    assert [(e.metadata["source_address"], e.metadata["iterator_key"]) for e in edges] == [
+        ("aws_subnet.first.cidr_block", "a"),
+        ("aws_subnet.second.cidr_block", "z"),
+    ]
+
+
+def test_dynamic_list_value_and_literal_key_have_separate_instances(tmp_path):
+    result = analyze_text(
+        tmp_path,
+        """variable "a" {}
+variable "b" {}
+resource "aws_security_group" "web" {
+ dynamic "ingress" {
+  for_each = [var.a, var.b]
+  content {
+   cidr_blocks = ingress.value
+   description = ingress.key
+  }
+ }
+}
+""",
+    )
+    assert {
+        (edge.metadata["source_address"], edge.metadata["target_address"]) for edge in result.edges
+    } == {
+        ("var.a", "aws_security_group.web.ingress[0].cidr_blocks"),
+        ("var.b", "aws_security_group.web.ingress[1].cidr_blocks"),
+    }
+    assert not result.diagnostics
+
+
+def test_duplicate_dynamic_labels_remain_partial(tmp_path):
+    result = analyze_text(
+        tmp_path,
+        """variable "a" {}
+resource "aws_security_group" "web" {
+ dynamic "ingress" {
+  for_each = [var.a]
+  content { cidr_blocks = ingress.value }
+ }
+ dynamic "ingress" {
+  for_each = [var.a]
+  content { cidr_blocks = ingress.value }
+ }
+}
+""",
+    )
+    assert any(d["code"] == "DYNAMIC_ITERATOR_FLOW_UNRESOLVED" for d in result.diagnostics)
+    assert not any(".ingress[" in e.metadata["target_address"] for e in result.edges)
+
+
+def test_resource_for_each_iterator_is_reported_as_unresolved(tmp_path):
+    result = analyze_text(
+        tmp_path,
+        """variable "rules" {}
+resource "aws_instance" "web" {
+ for_each = var.rules
+ user_data = each.value.script
+}
+""",
+    )
+    assert any(d["code"] == "RESOURCE_ITERATOR_FLOW_UNRESOLVED" for d in result.diagnostics)
+
+
+def test_dynamic_output_consumed_by_another_resource_stays_partial(tmp_path):
+    result = analyze_text(
+        tmp_path,
+        """variable "a" {}
+resource "aws_security_group" "web" {
+ dynamic "ingress" {
+  for_each = [var.a]
+  content { cidr_blocks = ingress.value }
+ }
+}
+resource "aws_instance" "other" {
+ user_data = aws_security_group.web.ingress[0].cidr_blocks
+}
+""",
+    )
+    assert any(d["code"] == "DYNAMIC_ITERATOR_FLOW_UNRESOLVED" for d in result.diagnostics)
+    assert not any(".ingress[" in e.metadata["target_address"] for e in result.edges)
+
+
+def test_dynamic_inside_static_block_stays_partial(tmp_path):
+    result = analyze_text(
+        tmp_path,
+        """variable "a" {}
+resource "aws_security_group" "web" {
+ outer {
+  dynamic "ingress" {
+   for_each = [var.a]
+   content { cidr_blocks = ingress.value }
+  }
+ }
+}
+""",
+    )
+    assert any(d["code"] == "DYNAMIC_ITERATOR_FLOW_UNRESOLVED" for d in result.diagnostics)
+    assert not any(".ingress[" in e.metadata["target_address"] for e in result.edges)
+
+
 def test_nested_attribute_indexes_align_with_reference(tmp_path):
     result = analyze_text(
         tmp_path,

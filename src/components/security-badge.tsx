@@ -84,7 +84,7 @@ export function SecurityBadge({
         : completeness
           ? `${completeness}: 전체 검사 완료를 확인할 수 없습니다.`
           : "Critical·High 규칙이 탐지되지 않았습니다.",
-    partialResult && "일부 파일 또는 도구의 분석 결과가 누락되었습니다.",
+    partialResult && "일부 분석의 범위 또는 정밀도에 제한이 있을 수 있습니다. 검사 상세의 분석 범위와 진단을 확인하세요.",
     unknown > 0 && `심각도 미분류 ${unknown}건은 포함되지 않았습니다.`,
     "자세한 건수는 보안 탭에서 확인하세요.",
   ]

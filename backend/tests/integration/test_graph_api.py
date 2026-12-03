@@ -38,6 +38,42 @@ def service_for(sessions, settings, report, fixture="dependency_graph/basic", an
     )
 
 
+@pytest.mark.parametrize(
+    ("collection", "partial"),
+    [("[{cidr=var.rules}]", False), ("var.rules", True)],
+)
+def test_dynamic_flow_completeness_preserves_checkov_results(
+    sessions, settings, report, collection, partial
+):
+    class DynamicCollector(FixtureCollector):
+        def collect(self, source, destination):
+            result = super().collect(source, destination)
+            (destination / "main.tf").write_text(
+                f"""variable "rules" {{}}
+resource "aws_security_group" "web" {{
+ dynamic "ingress" {{
+  for_each = {collection}
+  content {{ cidr_blocks = ingress.value.cidr }}
+ }}
+}}
+"""
+            )
+            return result
+
+    service = ScanService(sessions, settings, DynamicCollector(), FixtureScanner(report))
+    scan_id = service.create("https://github.com/org/repo").scan_id
+    service.run(scan_id)
+    with sessions() as session:
+        scan = session.get(Scan, scan_id)
+        assert scan.status == "COMPLETED"
+        assert scan.partial_result is partial
+        assert scan.total_findings == 3
+        assert scan.analysis["stages"]["checkov"]["status"] == "COMPLETED"
+        assert scan.analysis["stages"]["data_flow"]["status"] == (
+            "PARTIAL" if partial else "COMPLETED"
+        )
+
+
 def test_graph_entities_and_dependency_api(sessions, settings, report):
     service = service_for(sessions, settings, report)
     accepted = service.create("https://github.com/org/repo")
