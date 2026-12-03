@@ -7,6 +7,7 @@ import tarfile
 import time
 from collections import Counter
 from collections.abc import Callable
+from datetime import timezone
 from uuid import UUID
 
 from sqlalchemy import select, update
@@ -74,6 +75,11 @@ from app.utils.terraform import validate_local_module_paths
 from app.workspace.manager import WorkspaceManager
 
 logger = logging.getLogger(__name__)
+
+# A rescan whose dispatch lease is older than this, and that no process holds, was lost.
+# Kept well above the dispatcher sweep interval, which is how often holders renew it.
+RESCAN_LEASE_SECONDS = 120
+RESCAN_MAX_REQUEUES = 3
 
 # Pipeline stages in execution order. A FAILED scan reports the furthest one it reached.
 STAGE_ORDER = (
@@ -208,6 +214,9 @@ class ScanService:
                 analysis={
                     "rescan_of": str(old.id),
                     "rescan_key": key_hash,
+                    # Dispatch lease: renewed by the process holding the scan in its queue,
+                    # so a lapsed lease means it never reached (or was lost from) a worker.
+                    "dispatch": {"owner": self.worker_id, "at": time.time(), "requeues": 0},
                     "rescan_source": {
                         "commit": version.commit_hash,
                         "snapshot": version.snapshot_sha256,
@@ -773,6 +782,83 @@ class ScanService:
                 code="Interrupted",
             )
             logger.info("scan_id=%s action=recovery_interrupted", scan_id)
+
+    def recover_lost_rescans(
+        self, submit: Callable[[UUID], None], held: set[UUID], now: float | None = None
+    ) -> None:
+        """Requeue QUEUED rescans whose dispatch lease lapsed. Safe to run periodically.
+
+        Only QUEUED rescans are touched, never running scans. `held` is what this process still
+        has waiting in its own queue: those leases are renewed instead. A row lock makes one
+        concurrent sweeper win, and run()'s claim keeps execution at most once regardless.
+        """
+        now = time.time() if now is None else now
+        with self.session_factory() as session:
+            queued = [
+                scan.id
+                for scan in session.scalars(select(Scan).where(Scan.status == ScanStatus.QUEUED))
+                if (scan.analysis or {}).get("rescan_of")
+            ]
+        for scan_id in queued:
+            try:
+                self._sweep_rescan(scan_id, scan_id in held, submit, now)
+            except Exception:
+                logger.error("scan_id=%s action=rescan_sweep_failed", scan_id)
+
+    def _sweep_rescan(
+        self, scan_id: UUID, held: bool, submit: Callable[[UUID], None], now: float
+    ) -> None:
+        with self.session_factory() as session:
+            # No-op UPDATE: a row lock that also confirms the scan is still QUEUED.
+            locked = session.execute(
+                update(Scan)
+                .where(Scan.id == scan_id, Scan.status == ScanStatus.QUEUED)
+                .values(status=Scan.status)
+            )
+            if locked.rowcount != 1:
+                return
+            scan = session.scalar(select(Scan).where(Scan.id == scan_id))
+            analysis = dict(scan.analysis or {})
+            created = scan.created_at
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=timezone.utc)
+            # Rescans created before leases existed fall back to their creation time.
+            lease = analysis.get("dispatch") or {"at": created.timestamp(), "requeues": 0}
+            if held:
+                analysis["dispatch"] = {**lease, "owner": self.worker_id, "at": now}
+                scan.analysis = analysis
+                session.commit()
+                return
+            if lease["at"] > now - RESCAN_LEASE_SECONDS:
+                return
+            requeues = lease.get("requeues", 0)
+            give_up = requeues >= RESCAN_MAX_REQUEUES
+            if give_up:
+                # Fail while the row is locked and still QUEUED, so no claimed run is overwritten.
+                scan.status = ScanStatus.FAILED
+                scan.finished_at = utcnow()
+            else:
+                analysis["dispatch"] = {
+                    "owner": self.worker_id,
+                    "at": now,
+                    "requeues": requeues + 1,
+                }
+                scan.analysis = analysis
+            session.commit()
+        if give_up:
+            self.mark_failed(
+                scan_id,
+                "재검사 작업을 대기열에 전달하지 못했습니다. 다시 시도해 주세요.",
+                code="QueueUnavailable",
+            )
+            logger.info("scan_id=%s action=rescan_sweep_failed_out", scan_id)
+            return
+        try:
+            submit(scan_id)
+            logger.info("scan_id=%s action=rescan_requeued", scan_id)
+        except ScanQueueFullError:
+            # Left QUEUED with the lease taken: the next sweep after it lapses tries again.
+            logger.info("scan_id=%s action=rescan_requeue_queue_full", scan_id)
 
     # ---------------------------------------------------------------- owner-initiated retry
 
