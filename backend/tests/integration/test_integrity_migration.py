@@ -22,7 +22,7 @@ def test_0010_preserves_legacy_and_does_not_invent_baseline(tmp_path, monkeypatc
             {"id": version_id, "hash": "a" * 64},
         )
     command.upgrade(config, "0010")
-    command.upgrade(config, "head")
+    command.upgrade(config, "0014")
     with engine.connect() as connection:
         row = connection.execute(
             text(

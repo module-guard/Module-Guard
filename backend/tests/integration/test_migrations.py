@@ -1,22 +1,57 @@
 from pathlib import Path
 
+import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import MetaData, create_engine, inspect
 
 from alembic import command
 from app.core.database import Base
+from tests.integration.test_ai_unified_migrations_postgres import (
+    BACKEND,
+    disposable_database,
+    migrate,
+)
+
+pytest_plugins = ["tests.integration.test_ai_unified_migrations_postgres"]
+AI_TABLES = {"ai_analysis_runs", "ai_budget_accounts", "ai_budget_reservations", "ai_worker_jobs"}
 
 
-def test_migration_matches_models(tmp_path, monkeypatch):
+def main_metadata():
+    metadata = MetaData()
+    for table in Base.metadata.sorted_tables:
+        if table.name not in AI_TABLES:
+            table.to_metadata(metadata)
+    return metadata
+
+
+@pytest.mark.postgres
+def test_migration_matches_models(admin_url, monkeypatch):
+    with disposable_database(admin_url) as url:
+        migrate(monkeypatch, url, BACKEND, "head")
+        engine = create_engine(url)
+        try:
+            with engine.connect() as connection:
+                assert (
+                    compare_metadata(
+                        MigrationContext.configure(connection, opts={"compare_type": True}),
+                        Base.metadata,
+                    )
+                    == []
+                )
+        finally:
+            engine.dispose()
+
+
+def test_main_0014_matches_main_models_and_downgrades(tmp_path, monkeypatch):
     url = f"sqlite:///{tmp_path / 'migration.sqlite'}"
     monkeypatch.setenv("DATABASE_URL", url)
     config = Config(str(Path(__file__).parents[2] / "alembic.ini"))
-    command.upgrade(config, "head")
+    command.upgrade(config, "0014")
     engine = create_engine(url)
     with engine.connect() as connection:
-        assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
+        assert compare_metadata(MigrationContext.configure(connection), main_metadata()) == []
     command.downgrade(config, "base")
     assert "scans" not in inspect(engine).get_table_names()
     engine.dispose()
@@ -55,7 +90,7 @@ def test_v2_upgrade_and_downgrade_preserve_mvp_rows(tmp_path, monkeypatch):
             ),
             {"id": finding_id.hex, "scan": scan_id.hex},
         )
-    command.upgrade(config, "head")
+    command.upgrade(config, "0014")
     with engine.connect() as connection:
         assert connection.execute(select(Scan.analysis).where(Scan.id == scan_id)).scalar() is None
         assert (
@@ -70,7 +105,7 @@ def test_v2_upgrade_and_downgrade_preserve_mvp_rows(tmp_path, monkeypatch):
             connection.execute(select(Finding.title).where(Finding.id == finding_id)).scalar()
             == "Old finding"
         )
-    command.upgrade(config, "head")
+    command.upgrade(config, "0014")
     engine.dispose()
 
 
@@ -116,7 +151,7 @@ def test_v3_nullable_source_and_downgrade_preserves_dependency(tmp_path, monkeyp
                 target_address="var.x",
             )
         )
-    command.upgrade(config, "head")
+    command.upgrade(config, "0014")
     with engine.begin() as connection:
         connection.execute(
             GraphEdge.__table__.insert().values(
@@ -131,9 +166,9 @@ def test_v3_nullable_source_and_downgrade_preserves_dependency(tmp_path, monkeyp
     with engine.connect() as connection:
         assert connection.execute(select(GraphEdge.id)).scalars().all() == [dependency_id]
         assert connection.execute(select(ParsedEntity.id)).scalar() == entity_id
-    command.upgrade(config, "head")
+    command.upgrade(config, "0014")
     with engine.connect() as connection:
-        assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
+        assert compare_metadata(MigrationContext.configure(connection), main_metadata()) == []
     engine.dispose()
 
 
@@ -185,7 +220,7 @@ def test_v4_repository_layer_preserves_scan_rows(tmp_path, monkeypatch):
             assert connection.execute(select(Finding.severity)).scalar() == Severity.HIGH
             assert connection.execute(select(Module.source_type)).scalar() == SourceType.GITHUB
 
-    command.upgrade(config, "head")
+    command.upgrade(config, "0014")
     tables = set(inspect(engine).get_table_names())
     assert {"users", "repositories", "module_versions", "stars", "sessions"} <= tables
     assert_preserved()
@@ -198,7 +233,7 @@ def test_v4_repository_layer_preserves_scan_rows(tmp_path, monkeypatch):
     with engine.connect() as connection:
         assert connection.execute(text("SELECT title FROM findings")).scalar() == "Old finding"
         assert connection.execute(text("SELECT high_count FROM scans")).scalar() == 1
-    command.upgrade(config, "head")
+    command.upgrade(config, "0014")
     assert_preserved()
     engine.dispose()
 
@@ -227,7 +262,7 @@ def test_v6_upload_source_type_is_enforced_both_ways(tmp_path, monkeypatch):
     add("GITHUB", "https://github.com/org/kept")
     with pytest.raises(IntegrityError):
         add("UPLOAD", "upload://early")
-    command.upgrade(config, "head")
+    command.upgrade(config, "0014")
     add("UPLOAD", "upload://one")
     with pytest.raises(IntegrityError):
         add("BOGUS", "x")

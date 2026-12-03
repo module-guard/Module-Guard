@@ -1,0 +1,26 @@
+{
+  "socket": "/run/mg-broker/broker.sock",
+  "socket_group": "mg-broker-clients",
+  "socket_mode": "0660",
+  "docker": "/usr/bin/docker",
+  "image_id": "sha256:<LOCAL content ID after pulling the pinned digest>",
+  "image_digest": "sha256:<registry MANIFEST digest>",
+  "require_digest": true,
+  "require_image_signature": false,
+  "database_url": "postgresql+psycopg://mg_broker@db.internal/moduleguard",
+  "worker_database_url": "postgresql+psycopg://mg_worker@db.internal/moduleguard",
+  "network": "mg-worker",
+  "egress_gateway_url": "http://mg-egress:8080",
+  "snapshot_root": "/var/lib/mg/snapshots",
+  "seccomp_profile": "/etc/mg/broker/seccomp-worker.json",
+  "apparmor_profile": null,
+  "user": "10001",
+  "memory": "512m",
+  "cpus": 1,
+  "pids": 64,
+  "job_timeout_seconds": 900,
+  "supervisors": {
+    "<supervisor-a uuid>": {"keys": [{"id": "2026-11", "key": "<64-128 hex chars>"}]},
+    "<supervisor-b uuid>": {"keys": [{"id": "2026-11", "key": "<64-128 hex chars>"}]}
+  }
+}

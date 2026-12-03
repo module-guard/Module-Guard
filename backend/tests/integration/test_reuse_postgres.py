@@ -35,7 +35,7 @@ def sessions(monkeypatch):
     engine = create_engine(url)
     try:
         monkeypatch.setenv("DATABASE_URL", url)
-        command.upgrade(Config(str(Path(__file__).parents[2] / "alembic.ini")), "head")
+        command.upgrade(Config(str(Path(__file__).parents[2] / "alembic.ini")), "0014")
         yield sessionmaker(engine, expire_on_commit=False)
     finally:
         engine.dispose()

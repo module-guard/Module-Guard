@@ -1,0 +1,22 @@
+# Dedicated ROOTLESS Docker daemon owned by mg-broker. Nothing else may talk to it.
+# Prerequisites (operator, once, as root):  see README.md section "Rootless daemon".
+[Unit]
+Description=Dedicated rootless Docker daemon for the Module Guard OCI broker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=mg-broker
+Group=mg-broker
+# cgroup v2 controllers (memory, pids, cpu) must be delegated to this user's slice.
+Delegate=cpu cpuset io memory pids
+Environment=XDG_RUNTIME_DIR=/run/mg-docker
+Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_STATE_DIR=/run/mg-docker/rootlesskit
+ExecStart=/usr/bin/dockerd-rootless.sh --host=unix:///run/mg-docker/docker.sock --data-root=/var/lib/mg-broker/docker --exec-root=/run/mg-docker/exec
+Restart=on-failure
+NoNewPrivileges=false
+# rootless dockerd needs newuidmap/newgidmap (setuid helpers), so NoNewPrivileges cannot be on here.
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

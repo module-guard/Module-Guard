@@ -26,3 +26,21 @@
 9. 커밋은 내 브랜치에만 하고 main에 직접 push하지 않는다. PR 전에 main으로 rebase한다.
 10. 작업이 끝나면 보고한다: 바뀜 파일 목록, 추가한 API와 응답 예시 JSON, 테스트 결과,
     다른 담당자에게 요청할 변경.
+
+[Issue #48 전체 프로젝트 통합 전용 예외]
+이번 통합에 한하여 backend/app/main.py는 기존 라우터·Origin 정책을 유지하면서 AI 라우터와 Idempotency-Key 허용 헤더를 추가할 수 있고, backend/app/models/__init__.py에는 기존 모델과 함께 AI 모델 등록을 추가할 수 있다. AI 관련 코드·테스트·문서, 프론트엔드 및 공식 API 계약 생성물의 통합을 허용한다. 기존 main 마이그레이션과 ai48_unified_01을 보존하고 과거 AI revision을 재도입하지 않는다. 그 밖의 공통 소유권과 보안 규칙은 유지한다.
+
+[Issue #48 마이그레이션 테스트 분리 예외]
+SQLite의 기존 main revision 검증과 PostgreSQL의 통합 head 전체 ORM 검증을 분리하기 위해 backend/tests/integration/test_migrations.py, test_integrity_migration.py 및 직접 관련된 마이그레이션 테스트 fixture만 수정할 수 있다. 기존 마이그레이션·ORM·AI 실행 코드의 변경을 허용하지 않는다.
+
+[Issue #48 OCI nonce ORM 정합성 예외]
+이번 정합성 수정에 한해 backend/app/models/ai_worker_job.py의 oci_nonce 인덱스 선언과 그 직접 관련 테스트를 수정할 수 있다. 마이그레이션과 다른 ORM·실행 코드는 변경하지 않는다.
+
+[Issue #48 계보 마이그레이션 테스트 예외]
+이번 회귀 수정에 한해 backend/tests/integration/test_lineage.py의 0011 backfill 테스트가 기존 main 계보를 명시적으로 검증하도록 수정할 수 있다. 기존 assertion과 downgrade·재적용 검증 및 통합 마이그레이션 정책은 유지한다.
+
+[Issue #48 최신 main 통합 예외]
+이번 통합에 한해 최신 main의 디자인과 기존 기능을 유지하면서 AI 분석 패널과 검증된 그래프 경로를 연결하고, 기존 라우터·모델에 AI 등록을 추가할 수 있다. 기존 마이그레이션 의미와 DB 보호 정책 및 그 밖의 소유권 규칙은 유지한다.
+
+[Issue #48 PR CI 회귀 예외]
+PR #74의 격리 PostgreSQL·실제 OCI 브라우저 CI와 직접 관련된 워크플로, 테스트 설정 및 fixture만 수정할 수 있다. 통합 마이그레이션의 보호 정책과 운영 AI 차단은 변경하지 않는다.

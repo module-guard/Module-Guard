@@ -14,9 +14,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from alembic import command
-from app.core.database import Base
 from app.models import Finding, GraphEdge, Module, ParsedEntity, Scan
 from app.services.scan_service import ScanService
+from tests.integration.test_migrations import main_metadata
 
 
 @pytest.mark.postgres
@@ -37,9 +37,9 @@ def test_postgres_migration_concurrency_and_jsonb(settings, report, monkeypatch)
     engine = create_engine(url)
     try:
         monkeypatch.setenv("DATABASE_URL", url)
-        command.upgrade(Config(str(Path(__file__).parents[2] / "alembic.ini")), "head")
+        command.upgrade(Config(str(Path(__file__).parents[2] / "alembic.ini")), "0014")
         with engine.connect() as connection:
-            assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
+            assert compare_metadata(MigrationContext.configure(connection), main_metadata()) == []
         sessions = sessionmaker(engine, expire_on_commit=False)
         service = ScanService(sessions, settings, FixtureCollector(), FixtureScanner(report))
         with ThreadPoolExecutor(max_workers=4) as executor:
@@ -156,7 +156,7 @@ def test_postgres_migration_concurrency_and_jsonb(settings, report, monkeypatch)
                 )
                 == dependency_ids
             )
-        command.upgrade(config, "head")
+        command.upgrade(config, "0014")
         command.downgrade(config, "0001")
         with engine.connect() as connection:
             assert connection.scalar(select(func.count(Scan.id))) == 6
@@ -164,9 +164,9 @@ def test_postgres_migration_concurrency_and_jsonb(settings, report, monkeypatch)
                 connection.scalar(select(Finding.rule_id).where(Finding.id == correlation_id))
                 == "TFCR001"
             )
-        command.upgrade(config, "head")
+        command.upgrade(config, "0014")
         with engine.connect() as connection:
-            assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
+            assert compare_metadata(MigrationContext.configure(connection), main_metadata()) == []
     finally:
         engine.dispose()
         with admin.begin() as connection:

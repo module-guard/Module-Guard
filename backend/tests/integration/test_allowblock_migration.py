@@ -17,7 +17,9 @@ def migrated(tmp_path, monkeypatch):
     url = f"sqlite:///{tmp_path / 'allowblock.sqlite'}"
     monkeypatch.setenv("DATABASE_URL", url)
     config = Config(str(Path(__file__).parents[2] / "alembic.ini"))
-    command.upgrade(config, "head")
+    # This fixture tests the historical main migration on SQLite. The current
+    # unified head is PostgreSQL-only and is exercised in separate tests.
+    command.upgrade(config, "0014")
     engine = create_engine(url)
     yield config, engine
     engine.dispose()
@@ -51,7 +53,7 @@ def insert(connection, **over):
     connection.execute(INSERT, row)
 
 
-def test_head_creates_both_tables_and_downgrade_removes_them(migrated):
+def test_0014_creates_both_tables_and_downgrade_removes_them(migrated):
     config, engine = migrated
     tables = inspect(engine).get_table_names()
     assert {"allowblock_entries", "allowblock_events"} <= set(tables)
@@ -60,7 +62,7 @@ def test_head_creates_both_tables_and_downgrade_removes_them(migrated):
     assert "allowblock_entries" not in tables
     assert "allowblock_events" not in tables
     assert "reputation_snapshots" in tables
-    command.upgrade(config, "head")
+    command.upgrade(config, "0014")
     assert "allowblock_events" in inspect(engine).get_table_names()
 
 
@@ -70,7 +72,8 @@ def test_revision_chain(migrated):
     config, _ = migrated
     script = ScriptDirectory.from_config(config)
     assert script.get_revision("0014").down_revision == "0013"
-    assert script.get_current_head() == "0014"
+    assert script.get_revision("ai48_unified_01").down_revision == "0014"
+    assert script.get_current_head() == "ai48_unified_01"
 
 
 def test_only_one_unrevoked_entry_per_target_and_effect(migrated):

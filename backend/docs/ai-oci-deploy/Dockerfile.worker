@@ -1,0 +1,19 @@
+# Production Worker image: the application code is IN the image (no host code mount).
+# Build context: the backend/ directory.
+#   docker build -f docs/ai-oci-deploy/Dockerfile.worker -t registry.example/module-guard-worker:<version> .
+#   docker push registry.example/module-guard-worker:<version>     # prints the MANIFEST digest
+# Then pin that manifest digest in broker.json (image_digest) and record the LOCAL content ID the
+# daemon reports after `docker pull registry.example/module-guard-worker@sha256:<digest>`
+# (`docker image inspect --format '{{.Id}}' ...`) as image_id. They are different identifiers.
+#
+# Deliberately absent: git, the scanner venv (checkov), terraform, build tools, any credential.
+FROM python:3.12-slim@sha256:REPLACE_WITH_PINNED_BASE_DIGEST
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+RUN useradd --system --no-create-home --shell /usr/sbin/nologin --uid 10001 app
+WORKDIR /app
+COPY requirements.txt ./
+RUN pip install -r requirements.txt
+COPY app ./app
+USER 10001:10001
+# The broker supplies the command, user, mounts, limits, seccomp profile and environment.
+ENTRYPOINT ["python"]

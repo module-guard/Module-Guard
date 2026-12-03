@@ -329,7 +329,7 @@ function CorrelationDetail({
     </section>
   );
 }
-export function DependenciesTab({ id }: { id: string }) {
+export function DependenciesTab({ id, aiPaths = [] }: { id: string; aiPaths?: string[][] }) {
   const r = useApi(
     (s) =>
       unwrap(
@@ -346,7 +346,7 @@ export function DependenciesTab({ id }: { id: string }) {
         <State {...r} />
       ) : (
         <>
-          <DependencyGraph id={id} />
+          <DependencyGraph id={id} aiPaths={aiPaths} />
           <details className="my-4 rounded-lg border p-4">
             <summary>모듈·Provider 목록</summary>
             <Panel title="Modules">

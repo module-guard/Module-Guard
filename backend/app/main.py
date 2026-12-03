@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.dependencies import SessionDep
 from app.api.routes import (
+    ai_analysis,
     allowblock,
     auth,
     correlations,
@@ -38,6 +39,7 @@ from app.core.database import create_session_factory
 from app.core.exceptions import DomainError
 from app.core.logging import configure_logging
 from app.schemas.health import HealthResponse
+from app.services.ai_execution import MockAIExecutor
 from app.services.dispatcher import InProcessScanDispatcher
 from app.services.home_service import HomeService
 from app.services.publish_service import PublishService
@@ -57,14 +59,26 @@ def create_app(
     dispatcher=None,
     oauth=None,
     publish_service=None,
+    ai_mock_provider_factory=None,
 ) -> FastAPI:
     settings = settings or Settings()
+    if ai_mock_provider_factory is not None and settings.app_environment not in {
+        "development",
+        "test",
+    }:
+        raise ValueError("Mock AI is only available in development or test environments.")
     configure_logging(settings.log_level)
     factory = session_factory or create_session_factory(settings.database_url)
     service = scan_service or ScanService(factory, settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        if ai_mock_provider_factory is not None:
+            app.state.ai_mock_executor = MockAIExecutor(
+                factory, service.snapshot_store, ai_mock_provider_factory
+            )
+            if settings.scan_recovery_assume_single_worker:
+                app.state.ai_mock_executor.recover_interrupted()
         app.state.dispatcher = dispatcher or InProcessScanDispatcher(
             service.run, settings.scan_workers, settings.scan_queue_size
         )
@@ -95,6 +109,8 @@ def create_app(
             yield
         finally:
             purge_task.cancel()
+            if hasattr(app.state, "ai_mock_executor"):
+                await run_in_threadpool(app.state.ai_mock_executor.close)
             await run_in_threadpool(app.state.dispatcher.close)
             if hasattr(app.state, "demo_dispatcher"):
                 await run_in_threadpool(app.state.demo_dispatcher.close)
@@ -117,7 +133,7 @@ def create_app(
         allow_origins=settings.cors_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", "Idempotency-Key"],
         expose_headers=["Location", "Content-Disposition", "X-Content-SHA256", "X-Artifact-ID"],
     )
 
@@ -143,6 +159,7 @@ def create_app(
         )
 
     for router in (
+        ai_analysis.router,
         integrity.router,
         allowblock.router,
         auth.router,

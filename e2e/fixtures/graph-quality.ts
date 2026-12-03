@@ -173,6 +173,7 @@ export async function mockGraphQuality(page: Page, size: number) {
         versions: [{ ...version, version: "v0" }, version],
       };
     else if (path === `/api/scans/${scanId}`) data = scan;
+    else if (path.endsWith("/ai-analyses") && request.method() === "GET") data = [];
     else if (path === `/api/scans/${scanId}/attestations`) {
       expect(url.searchParams.get("version_id")).toBe(root.ref.id);
       data = {

@@ -20,6 +20,7 @@ async function openScan(page: Page, scan: Scan) {
       json = { user: null, login_available: false };
     else if (path === "/api/health")
       json = { status: "ok", database: "connected", checkov: "available" };
+    else if (path.endsWith("/ai-analyses")) json = [];
     else if (path.endsWith("/dependencies"))
       json = { modules: [], providers: [], analysis: scan.analysis };
     else if (path.endsWith("/graph/groups"))
