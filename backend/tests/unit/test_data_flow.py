@@ -531,6 +531,53 @@ resource "aws_security_group" "web" {
     assert not any(".ingress[" in e.metadata["target_address"] for e in result.edges)
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        # RDS: nullable input collection and a field projection.
+        """dynamic "parameter" {
+ for_each = var.parameters != null ? var.parameters : []
+ content { name = parameter.value.name }
+}""",
+        # Security group: conditional singleton list of an unknown object.
+        """dynamic "timeouts" {
+ for_each = var.timeouts != null ? [var.timeouts] : []
+ content { create = timeouts.value.create }
+}""",
+        # EKS: dynamic blocks nested within another dynamic block.
+        """dynamic "network" {
+ for_each = var.network != null ? [var.network] : []
+ content {
+  dynamic "config" {
+   for_each = var.config != null ? [var.config] : []
+   content { enabled = config.value.enabled }
+  }
+ }
+}""",
+        # VPC: opaque collection and a function applied to the iterator.
+        """dynamic "ingress" {
+ for_each = var.ingress
+ content { cidr_blocks = lookup(ingress.value, "cidr_blocks", "") }
+}""",
+    ],
+)
+def test_observed_aws_module_iterator_patterns_remain_partial(tmp_path, body):
+    result = analyze_text(
+        tmp_path,
+        f"""variable "parameters" {{}}
+variable "timeouts" {{}}
+variable "network" {{}}
+variable "config" {{}}
+variable "ingress" {{}}
+resource "aws_security_group" "example" {{
+ {body}
+}}
+""",
+    )
+    assert any(d["code"] == "DYNAMIC_ITERATOR_FLOW_UNRESOLVED" for d in result.diagnostics)
+    assert not any(e.metadata.get("object_precision") == "instance" for e in result.edges)
+
+
 def test_nested_attribute_indexes_align_with_reference(tmp_path):
     result = analyze_text(
         tmp_path,
