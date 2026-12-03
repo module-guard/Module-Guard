@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Header, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from app.api.dependencies import SessionDep
@@ -74,19 +74,31 @@ async def retry_scan(
     response_model=ScanAccepted,
     dependencies=[Depends(verify_origin)],
 )
-async def rescan(scan_id: UUID, request: Request, response: Response, user: CurrentUser):
+async def rescan(
+    scan_id: UUID,
+    request: Request,
+    response: Response,
+    user: CurrentUser,
+    idempotency_key: str | None = Header(
+        default=None,
+        alias="Idempotency-Key",
+        min_length=1,
+        max_length=128,
+        pattern=r"^[\x21-\x7e]+$",
+    ),
+):
+    """Owner-only rescan of a completed scan from its verified snapshot; the original is kept.
+
+    Same Idempotency-Key (or none) for the same source scan returns the same new scan id; a new
+    key starts a fresh attempt once no rescan of that version is active (409 otherwise).
+    """
     dispatcher = request.app.state.dispatcher
-    dispatcher.reserve()
-    try:
-        accepted, created = await run_in_threadpool(
-            request.app.state.scan_service.rescan, user, scan_id
-        )
-    except BaseException:
-        dispatcher.cancel_reservation()
-        raise
+    accepted, created = await run_in_threadpool(
+        request.app.state.scan_service.rescan, user, scan_id, idempotency_key
+    )
     if created:
         try:
-            dispatcher.submit(accepted.scan_id, slot_reserved=True)
+            dispatcher.submit(accepted.scan_id)
         except ScanQueueFullError:
             await run_in_threadpool(
                 request.app.state.scan_service.mark_failed,
@@ -95,7 +107,5 @@ async def rescan(scan_id: UUID, request: Request, response: Response, user: Curr
                 code="QueueUnavailable",
             )
             raise
-    else:
-        dispatcher.cancel_reservation()
     response.headers["Location"] = f"/api/scans/{accepted.scan_id}"
     return accepted

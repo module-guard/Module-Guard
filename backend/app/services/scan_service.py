@@ -1,3 +1,4 @@
+import hashlib
 import io
 import logging
 import secrets
@@ -137,8 +138,22 @@ class ScanService:
             session.commit()
             return ScanAccepted(scan_id=scan.id)
 
-    def rescan(self, user: User, scan_id: UUID) -> tuple[ScanAccepted, bool]:
+    def rescan(
+        self, user: User, scan_id: UUID, request_key: str | None = None
+    ) -> tuple[ScanAccepted, bool]:
         """Create one durable attempt per source scan, serializing on its version row."""
+        if request_key is not None and (
+            not request_key
+            or len(request_key) > 128
+            or not request_key.isascii()
+            or not request_key.isprintable()
+        ):
+            raise ConflictError("Idempotency-Key must be 1–128 printable ASCII characters.")
+        key_hash = (
+            hashlib.sha256(request_key.encode("ascii")).hexdigest()
+            if request_key is not None
+            else None
+        )
         with self.session_factory() as session:
             old = ScanRepository(session).get(scan_id)
             version = (
@@ -164,7 +179,9 @@ class ScanService:
                 session.scalars(select(Scan).where(Scan.module_version_id == version.id))
             )
             for attempt in attempts:
-                if (attempt.analysis or {}).get("rescan_of") == str(old.id):
+                if (attempt.analysis or {}).get("rescan_of") == str(old.id) and (
+                    attempt.analysis or {}
+                ).get("rescan_key") == key_hash:
                     return ScanAccepted(scan_id=attempt.id), False
             if any(
                 (s.analysis or {}).get("rescan_of") and s.status in ACTIVE_STATES for s in attempts
@@ -190,6 +207,7 @@ class ScanService:
                 branch=old.branch,
                 analysis={
                     "rescan_of": str(old.id),
+                    "rescan_key": key_hash,
                     "rescan_source": {
                         "commit": version.commit_hash,
                         "snapshot": version.snapshot_sha256,
@@ -398,7 +416,7 @@ class ScanService:
                 prior = scan.analysis or {}
                 carry = {
                     key: prior[key]
-                    for key in ("retry_of", "rescan_of", "rescan_source")
+                    for key in ("retry_of", "rescan_of", "rescan_key", "rescan_source")
                     if key in prior
                 }
                 runtime = {

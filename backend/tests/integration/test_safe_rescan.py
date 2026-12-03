@@ -4,7 +4,7 @@ from conftest import prepare, register, sign_in
 from sqlalchemy import select
 from test_scan_retry import ManualDispatcher
 
-from app.models import Finding, ModuleVersion, Scan
+from app.models import Finding, ModuleVersion, Scan, User
 from app.models.enums import ScanStatus, Severity
 
 
@@ -155,3 +155,70 @@ def test_failure_preserves_original_and_origin_is_checked(stack, sessions, monke
             old.analysis,
         ) == before
         assert session.get(Scan, new_id).status == ScanStatus.FAILED
+
+
+def test_new_key_retries_failed_and_preserves_history(stack, sessions):
+    client, old_id = ready(stack, sessions)
+    endpoint = f"/api/scans/{old_id}/rescan"
+    first = client.post(endpoint, headers={"Idempotency-Key": "one"})
+    assert first.status_code == 202
+    first_id = UUID(first.json()["scan_id"])
+    assert client.post(endpoint, headers={"Idempotency-Key": "two"}).status_code == 409
+    client.scans.mark_failed(first_id, "test failure", code="Interrupted")
+    second = client.post(endpoint, headers={"Idempotency-Key": "two"})
+    assert second.status_code == 202
+    second_id = UUID(second.json()["scan_id"])
+    assert second_id != first_id
+    assert client.post(endpoint, headers={"Idempotency-Key": "one"}).json()["scan_id"] == str(
+        first_id
+    )
+    client.scans.run(second_id)
+    with sessions() as session:
+        assert session.get(Scan, first_id).status == ScanStatus.FAILED
+        assert session.get(Scan, second_id).status == ScanStatus.COMPLETED
+        assert session.get(Scan, old_id).status == ScanStatus.COMPLETED
+
+
+def test_submit_failure_and_duplicate_retrieval(stack, sessions):
+    client, old_id = ready(stack, sessions)
+    dispatcher = client.app.state.dispatcher
+    dispatcher.full = True
+    endpoint = f"/api/scans/{old_id}/rescan"
+    assert client.post(endpoint, headers={"Idempotency-Key": "failed-submit"}).status_code == 503
+    response = client.post(endpoint, headers={"Idempotency-Key": "failed-submit"})
+    assert response.status_code == 202
+    with sessions() as session:
+        scan = session.get(Scan, UUID(response.json()["scan_id"]))
+        assert scan.status == ScanStatus.FAILED
+        assert scan.analysis["failure"]["code"] == "QueueUnavailable"
+    dispatcher.full = False
+    assert client.post(endpoint, headers={"Idempotency-Key": "next"}).status_code == 202
+
+
+def test_invalid_key_is_rejected_without_record(stack, sessions):
+    client, old_id = ready(stack, sessions)
+    with sessions() as session:
+        count = len(session.scalars(select(Scan)).all())
+    for key in ("x" * 129, "has space"):
+        response = client.post(f"/api/scans/{old_id}/rescan", headers={"Idempotency-Key": key})
+        assert response.status_code == 422
+    with sessions() as session:
+        assert len(session.scalars(select(Scan)).all()) == count
+
+
+def test_committed_but_unsubmitted_rescan_is_recovered(stack, sessions):
+    # The request died after commit, before dispatch: startup recovery must requeue it.
+    client, old_id = ready(stack, sessions)
+    with sessions() as session:
+        user = session.scalar(select(User).where(User.login == "alice"))
+    new_id = client.scans.rescan(user, old_id, "lost")[0].scan_id
+    submitted = []
+    client.scans.recover_interrupted(submitted.append)
+    assert new_id in submitted
+    assert client.post(f"/api/scans/{old_id}/rescan", headers={"Idempotency-Key": "lost"}).json()[
+        "scan_id"
+    ] == str(new_id)
+    client.scans.run(new_id)
+    with sessions() as session:
+        assert session.get(Scan, new_id).status == ScanStatus.COMPLETED
+        assert session.get(Scan, old_id).status == ScanStatus.COMPLETED
