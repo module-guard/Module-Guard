@@ -16,11 +16,22 @@ from app.storage.snapshots import SnapshotStore
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--confirm-paid", action="store_true")
+    parser.add_argument(
+        "--ping", action="store_true", help="하네스 없이 짧은 요청 1회로 응답 수신만 확인"
+    )
+    # Reasoning models (e.g. gpt-oss) spend output tokens on reasoning; raise these if the
+    # harness stops with an incomplete response. Defaults keep the original smoke limits.
+    parser.add_argument("--max-output-tokens", type=int, default=500)
+    parser.add_argument("--max-total-tokens", type=int, default=3000)
     args = parser.parse_args()
     if not args.confirm_paid:
         parser.error("실제 API 비용 발생을 허용하려면 --confirm-paid가 필요합니다")
     try:
         config = OpenAIConfig.from_env()
+        print(f"provider={config.flavor} model={config.model} base_url={config.base_url}")
+        if args.ping:
+            ping(config)
+            return
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / "source"
@@ -66,8 +77,8 @@ def main():
                 OpenAIProvider(config),
                 max_calls=2,
                 timeout=45,
-                max_output_tokens=500,
-                max_total_tokens=3000,
+                max_output_tokens=args.max_output_tokens,
+                max_total_tokens=args.max_total_tokens,
             )
             print(
                 json.dumps(
@@ -85,8 +96,40 @@ def main():
                     "모델이 검증 가능한 위험을 반환하지 않아 전체 근거 검증을 확인하지 못했습니다."
                 )
     except (ProviderError, ValueError) as exc:
-        print(f"Smoke test failed: {exc}")
+        status = getattr(exc, "status_code", None)
+        print(f"Smoke test failed: {exc}" + (f" (HTTP {status})" if status else ""))
         raise SystemExit(1) from None
+
+
+def ping(config):
+    response = OpenAIProvider(config, transport=None).respond(
+        {
+            "instructions": "Reply with the single word: pong",
+            "input": [{"role": "user", "content": "ping"}],
+            "max_output_tokens": 500,
+        },
+        45,
+    )
+    text = "".join(
+        part.get("text", "")
+        for item in response.get("output", [])
+        if isinstance(item, dict) and item.get("type") == "message"
+        for part in item.get("content", [])
+        if isinstance(part, dict) and part.get("type") == "output_text"
+    )
+    print(
+        json.dumps(
+            {
+                "status": response.get("status"),
+                "model": response.get("model"),
+                "output_text": text[:200],
+                "usage": response.get("usage"),
+            },
+            ensure_ascii=False,
+        )
+    )
+    if response.get("status") != "completed":
+        raise ProviderError("응답이 완료 상태가 아닙니다.")
 
 
 if __name__ == "__main__":
