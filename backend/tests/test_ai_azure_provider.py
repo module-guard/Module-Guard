@@ -188,3 +188,55 @@ def test_harness_runs_unchanged_through_azure_transport(tmp_path):
     assert report["tool_calls"] == ["get_neighbors"]
     assert report["risks"][0]["evidence_status"] == "VERIFIED"
     assert report["events"][-1] == "COMPLETED"
+
+
+def _sent_bodies(payload):
+    bodies = []
+
+    def handler(request):
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"status": "completed", "output": [], "usage": {}})
+
+    provider = OpenAIProvider(azure_config(), transport=httpx.MockTransport(handler))
+    provider.respond(payload, 5)
+    return bodies[0]
+
+
+def test_azure_requires_tool_until_a_tool_result_exists():
+    tools = [{"type": "function", "name": "get_resource", "parameters": {}}]
+    text = {"format": {"type": "json_schema", "name": "r", "strict": True, "schema": {}}}
+    first = _sent_bodies({"input": [], "tools": tools, "text": text, "max_output_tokens": 10})
+    assert first["tool_choice"] == "required"
+    assert "text" not in first
+    later = _sent_bodies(
+        {
+            "input": [{"type": "function_call_output", "call_id": "1", "output": "{}"}],
+            "tools": tools,
+            "text": text,
+            "max_output_tokens": 10,
+        }
+    )
+    assert "tool_choice" not in later
+    assert later["text"] == text
+    explicit = _sent_bodies(
+        {"input": [], "tools": tools, "tool_choice": "auto", "max_output_tokens": 10}
+    )
+    assert explicit["tool_choice"] == "auto"
+    assert "tool_choice" not in _sent_bodies({"input": "hi", "max_output_tokens": 10})
+
+
+def test_openai_flavor_request_is_unchanged():
+    bodies = []
+
+    def handler(request):
+        if request.url.path.endswith("/input_tokens"):
+            return httpx.Response(200, json={"input_tokens": 5})
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"status": "completed", "output": [], "usage": {}})
+
+    config = OpenAIConfig(model="m", api_key="k", retries=0)
+    tools = [{"type": "function", "name": "get_resource", "parameters": {}}]
+    OpenAIProvider(config, transport=httpx.MockTransport(handler)).respond(
+        {"input": [], "tools": tools, "max_output_tokens": 10}, 5
+    )
+    assert "tool_choice" not in bodies[0]

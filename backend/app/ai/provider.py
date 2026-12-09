@@ -66,6 +66,28 @@ def azure_base_url(endpoint: str) -> str:
     return f"https://{host}/openai/v1"
 
 
+def _azure_first_turn(request: dict) -> dict:
+    """Make gpt-oss call a graph tool before it may write the report.
+
+    The harness rejects a report written without graph exploration. On Azure,
+    gpt-oss-120b skips tool calls (even with tool_choice=required) while a
+    json_schema text format is present. Until the conversation holds a tool
+    result, the request therefore forces a tool call and leaves out the text
+    format; every later request keeps the harness's structured-output schema.
+    An explicit tool_choice from the caller is never overridden.
+    """
+    if not request.get("tools") or "tool_choice" in request:
+        return request
+    items = request.get("input")
+    if isinstance(items, list) and any(
+        isinstance(item, dict) and item.get("type") == "function_call_output" for item in items
+    ):
+        return request
+    adjusted = {key: value for key, value in request.items() if key != "text"}
+    adjusted["tool_choice"] = "required"
+    return adjusted
+
+
 @dataclass(frozen=True)
 class OpenAIConfig:
     model: str
@@ -149,6 +171,8 @@ class OpenAIProvider:
         ):
             raise ProviderError("LLM 토큰 한도 설정이 올바르지 않습니다.")
         request = {**payload, "model": self.config.model, "store": False}
+        if self.config.flavor == "azure":
+            request = _azure_first_turn(request)
         deadline = time.monotonic() + timeout
         # Count the same instructions, input, tool and structured-output schema
         # as the subsequent response request. Never use server-side conversation
