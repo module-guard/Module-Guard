@@ -117,12 +117,15 @@ class AILeaseStore:
         *,
         intent_seconds=60,
         image_digest=None,
+        provider="test-fake",
     ) -> UUID:
         """Record the launch intent BEFORE `docker create`; the nonce becomes a container label.
 
         The intent expires after `intent_seconds`; only then may a Supervisor treat a container
         carrying this nonce as an orphan, so a live launcher always has time to register.
         """
+        if provider not in {"test-fake", "azure"}:
+            raise LeaseError("OCI 공급자가 올바르지 않습니다.")
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", image_id) or not re.fullmatch(
             r"[0-9a-f]{64}", runtime_id
         ):
@@ -144,7 +147,7 @@ class AILeaseStore:
                         select(runs.c.id).where(
                             runs.c.id == AIWorkerJob.run_id,
                             runs.c.owner_id == str(owner_id),
-                            runs.c.provider == "test-fake",
+                            runs.c.provider == provider,
                         )
                     ),
                     exists(
@@ -180,6 +183,7 @@ class AILeaseStore:
         runtime_id=None,
         nonce=None,
         start_hash=None,
+        provider="test-fake",
     ):
         """Record a test container before approval; caller verifies runtime labels.
 
@@ -187,6 +191,8 @@ class AILeaseStore:
         that adopted the container as an orphan makes this registration fail). Without it the
         job must have no intent at all.
         """
+        if provider not in {"test-fake", "azure"}:
+            raise LeaseError("OCI 공급자가 올바르지 않습니다.")
         if not re.fullmatch(r"[0-9a-f]{64}", container_id) or not re.fullmatch(
             r"sha256:[0-9a-f]{64}", image_id
         ):
@@ -231,7 +237,7 @@ class AILeaseStore:
                         select(runs.c.id).where(
                             runs.c.id == AIWorkerJob.run_id,
                             runs.c.owner_id == str(owner_id),
-                            runs.c.provider == "test-fake",
+                            runs.c.provider == provider,
                         )
                     ),
                 )
@@ -463,7 +469,7 @@ class AILeaseStore:
         self, job_id: UUID, worker_id: UUID, token: UUID, report: dict, duration_ms: int
     ):
         """Fence, settle confirmed usage, and save result in one transaction."""
-        from app.services.ai_budget import PRICES
+        from app.services.ai_budget import booked_price
 
         if type(duration_ms) is not int or duration_ms < 0:
             raise LeaseError("실행 시간이 올바르지 않습니다.")
@@ -509,8 +515,8 @@ class AILeaseStore:
                 or reservation.output_used is None
             ):
                 raise LeaseError("확인된 사용량이 없습니다.")
-            price = PRICES.get(reservation.model)
-            if price is None or price.version != reservation.price_version:
+            price = booked_price(reservation.model, reservation.price_version)
+            if price is None:
                 raise LeaseError("예약 가격을 확인할 수 없습니다.")
             if report.get("total_tokens") != reservation.input_used + reservation.output_used:
                 raise LeaseError("보고서 사용량이 일치하지 않습니다.")

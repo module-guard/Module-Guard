@@ -20,7 +20,10 @@ from app.services.ai_worker_lease import AILeaseStore, LeaseError
 
 
 class OCILauncher:
-    def __init__(self, factory, runtime: BrokerRuntime, *, intent_seconds=60):
+    def __init__(self, factory, runtime: BrokerRuntime, *, intent_seconds=60, provider="test-fake"):
+        if provider not in {"test-fake", "azure"}:
+            raise ValueError("Unsupported OCI provider.")
+        self.provider = provider
         self.factory, self.runtime, self.intent_seconds = factory, runtime, intent_seconds
         self.leases = AILeaseStore(factory)
 
@@ -35,7 +38,7 @@ class OCILauncher:
                         AIWorkerJob.status == "QUEUED",
                         AIWorkerJob.oci_phase == "PENDING",
                         AIWorkerJob.cancel_requested.is_(False),
-                        runs.c.provider == "test-fake",
+                        runs.c.provider == self.provider,
                     )
                 )
             ]
@@ -53,6 +56,7 @@ class OCILauncher:
             runtime_id,
             intent_seconds=self.intent_seconds,
             image_digest=self.runtime.approved_image_digest(),
+            **({"provider": "azure"} if self.provider == "azure" else {}),
         )
         # 2. The broker re-checks that intent in the DB and builds the container from its own
         #    fixed policy; the response is compared again here, never trusted blindly.
@@ -63,6 +67,7 @@ class OCILauncher:
         self.leases.register_test_oci(
             owner, job, made["container_id"], supervisor, image, runtime_id=runtime_id,
             nonce=nonce, start_hash=made["start_hash"],
+            **({"provider": "azure"} if self.provider == "azure" else {}),
         )  # fmt: skip
         # 4. Approval is written by the broker after it inspects the live container itself.
         self.runtime.approve(job, made["container_id"])

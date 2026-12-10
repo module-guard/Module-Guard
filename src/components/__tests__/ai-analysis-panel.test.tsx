@@ -30,6 +30,9 @@ describe("AI analysis panel", () => {
             status: "COMPLETED",
             report: {
               summary: "요약",
+              analysis_mode: "MOCK",
+              rejected_count: 2,
+              rejected_reasons: { unknown_node: 2 },
               events: ["PREPARING", "COMPLETED"],
               tool_calls: ["get_resource"],
               limitations: [],
@@ -53,6 +56,9 @@ describe("AI analysis panel", () => {
         ]}
       />,
     );
+    expect(html).toContain("MOCK");
+    expect(html).toContain("근거 검증에서 제외된 위험: 2건");
+    expect(html).toContain("unknown_node");
     expect(html).toContain("VERIFIED");
     expect(html).toContain("AI 추론");
     expect(html).toContain("취약점의 존재를 확정하지 않습니다");

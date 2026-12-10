@@ -11,7 +11,7 @@ from app.ai.context import load_context
 from app.ai.storage import RunStore, runs
 from app.models.ai_budget import AIBudgetAccount, AIBudgetReservation
 from app.models.ai_worker_job import AIWorkerJob
-from app.services.ai_budget import PRICES, estimate
+from app.services.ai_budget import estimate, price_for
 from app.storage.snapshots import SnapshotStore
 
 MODEL = "gpt-5-mini-2025-08-07"
@@ -49,15 +49,38 @@ def enabled(settings, session):
 
 
 def submit(session, settings, owner_id, scan_id, request_key):
+    """Submit the original fake-only OCI job."""
+    return _submit(session, settings, owner_id, scan_id, request_key, MODEL, "test-fake")
+
+
+def submit_azure(session, settings, owner_id, scan_id, request_key, model):
+    """Atomically reserve and enqueue an Azure job; caller must authorize the execution setup."""
+    if model != "gpt-oss-120b":
+        raise ValueError("Unsupported Azure deployment.")
+    return _submit(session, settings, owner_id, scan_id, request_key, model, "azure", 24000, 6000)
+
+
+def _submit(
+    session,
+    settings,
+    owner_id,
+    scan_id,
+    request_key,
+    model,
+    provider,
+    input_limit=INPUT_LIMIT,
+    output_limit=OUTPUT_LIMIT,
+):
     """Caller owns the transaction. Lock account before examining idempotency."""
     if not request_key or len(request_key) > 128 or not request_key.isascii():
         raise ValueError("Idempotency-Key must be 1–128 ASCII characters")
     store = SnapshotStore(settings.snapshot_root, settings.max_snapshot_size_mb * 1024**2)
     context = load_context(session, scan_id, owner_id, store)
     store.verified_bytes(context.digest, context.manifest, context.manifest_digest)
+    key_namespace = "oci-test-v1" if provider == "test-fake" else "oci-azure-v1"
     key = hashlib.sha256(
-        f"oci-test-v1:{owner_id}:{scan_id}:{context.module_id}:{context.version_id}:"
-        f"{context.digest}:{MODEL}:{INPUT_LIMIT}:{OUTPUT_LIMIT}".encode()
+        f"{key_namespace}:{owner_id}:{scan_id}:{context.module_id}:{context.version_id}:"
+        f"{context.digest}:{model}:{input_limit}:{output_limit}".encode()
     ).hexdigest()
     account = session.scalar(
         select(AIBudgetAccount).where(AIBudgetAccount.owner_id == str(owner_id)).with_for_update()
@@ -78,7 +101,7 @@ def submit(session, settings, owner_id, scan_id, request_key):
             raise SubmissionConflict()
         return str(existing.id), str(existing.job_id), existing.status
 
-    amount = estimate(MODEL, INPUT_LIMIT, OUTPUT_LIMIT)
+    amount = estimate(model, input_limit, output_limit)
     if (
         account.request_count >= account.request_limit
         or account.active >= account.active_limit
@@ -88,7 +111,7 @@ def submit(session, settings, owner_id, scan_id, request_key):
     run_id = RunStore(session).create(
         owner_id=owner_id, scan_id=scan_id, module_id=context.module_id,
         version_id=context.version_id, source_digest=context.digest, key=key,
-        provider="test-fake", model=MODEL, prompt_version="1", harness_version="1",
+        provider=provider, model=model, prompt_version="1", harness_version="1",
         validation_version="1",
     )  # fmt: skip
     account.reserved += amount
@@ -97,8 +120,8 @@ def submit(session, settings, owner_id, scan_id, request_key):
     reservation_id, job_id = uuid4(), uuid4()
     session.add(AIBudgetReservation(
         id=str(reservation_id), owner_id=str(owner_id), run_id=str(run_id),
-        request_key=request_key, model=MODEL, price_version=PRICES[MODEL].version,
-        input_limit=INPUT_LIMIT, output_limit=OUTPUT_LIMIT, reserved_amount=amount,
+        request_key=request_key, model=model, price_version=price_for(model).version,
+        input_limit=input_limit, output_limit=output_limit, reserved_amount=amount,
         settled_amount=0, status="RESERVED", dispatch_state="NOT_SENT",
     ))  # fmt: skip
     session.flush()

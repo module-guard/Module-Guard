@@ -12,7 +12,7 @@ from sqlalchemy import select
 from app.ai.harness import run_analysis
 from app.ai.provider import ProviderError
 from app.ai.storage import runs
-from app.services.ai_budget import PRICES, AIBudgetService, BudgetError, estimate
+from app.services.ai_budget import AIBudgetService, BudgetError, estimate, price_for
 
 
 class BudgetedProvider:
@@ -47,7 +47,7 @@ class BudgetedProvider:
         if (
             estimate(model, reservation["input_limit"], reservation["output_limit"])
             != reservation["reserved_amount"]
-            or PRICES[model].version != reservation["price_version"]
+            or price_for(model).version != reservation["price_version"]
         ):
             raise BudgetError("예약 가격이 현재 정책과 일치하지 않습니다.")
         if not self.claimed:

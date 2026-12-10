@@ -494,3 +494,20 @@ def test_supervisor_dying_mid_cleanup_is_resumed_by_the_next_one(launch, tmp_pat
     assert_orphan_cleaned(c)
     with pytest.raises(TerminationError):  # the dead Supervisor's token is fenced out
         terminator._write(c.job, stale, oci_exit_code=1)
+
+
+def test_azure_orphan_recovery_is_provider_scoped_and_releases_once(intent):
+    c = intent
+    with c.store.factory.begin() as session:
+        session.execute(update(runs).where(runs.c.id == str(c.run_id)).values(provider="azure"))
+    recovery = OCIOrphanRecovery(
+        c.store.factory, None, runtime_for=lambda job: None, provider="azure"
+    )
+    assert not [job for job, _ in c.recovery._intents() if job["id"] == str(c.job)]
+    expire(c.store, c.job)
+    job = next(job for job, _ in recovery._intents() if job["id"] == str(c.job))
+    assert recovery._adopt(job, c.container)
+    terminator = OCIProbeTerminator(c.store.factory, FakeRuntime(c.supervisor, c.container))
+    assert terminator.terminate(c.owner, c.job, "ORPHANED") == "TERMINATED"
+    assert_orphan_cleaned(c)
+    assert terminator.terminate(c.owner, c.job, "ORPHANED") == "BUSY"

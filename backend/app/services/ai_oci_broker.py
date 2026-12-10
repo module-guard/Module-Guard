@@ -155,6 +155,9 @@ class BrokerConfig:
             self.apparmor_profile = raw.get("apparmor_profile")
             self.egress_gateway_url = raw.get("egress_gateway_url")
             self.entry = raw.get("entry", "worker")
+            self.provider = raw.get("provider", "test-fake")
+            self.azure_endpoint = raw.get("azure_endpoint")
+            self.azure_billing_profile = raw.get("azure_billing_profile")
             self.allow_probe = bool(raw.get("allow_probe", False))
             self.probe_action = raw.get("probe_action", "inspect")
             self.socket_group = raw.get("socket_group")
@@ -189,6 +192,16 @@ class BrokerConfig:
             and 1 <= self.job_timeout <= 86400
             and 0 <= self.observe_seconds <= 15
             and 0 <= self.fake_delay_seconds <= 20
+            and self.provider in ("test-fake", "azure")
+            and (
+                self.provider != "azure"
+                or (
+                    self.entry == "worker"
+                    and self.egress_gateway_url is not None
+                    and not self.allow_code_mount
+                    and self.azure_billing_profile == "koreacentral-global-standard-2026-03-01"
+                )
+            )
             and self.entry in ("worker", "probe")
             and (self.entry == "worker" or self.allow_probe)  # the probe is a test-only entry
             and self.probe_action in ("inspect", "oom", "forkbomb", "egress")
@@ -211,6 +224,13 @@ class BrokerConfig:
             )
         ):
             raise BrokerError(500, "config")
+        if self.provider == "azure":
+            from app.ai.provider import ProviderError, azure_base_url
+
+            try:
+                azure_base_url(self.azure_endpoint or "")
+            except (ProviderError, ValueError):
+                raise BrokerError(500, "config") from None
         self.snapshot_root_real = _safe_dir(self.snapshot_root)
         self.code_dir_real = _safe_dir(self.code_dir) if self.code_dir else None
         try:
@@ -357,7 +377,7 @@ class Broker:
                     runs.c.id == row.run_id, runs.c.owner_id == row.owner_id
                 )
             ).first()
-            if run is None or run.provider != "test-fake":
+            if run is None or run.provider != self.config.provider:
                 raise BrokerError(403)
             snapshot_sha = None
             try:
@@ -436,11 +456,34 @@ class Broker:
             "AI_TEST_OCI_START_SECRET": secret,
             "PYTHONDONTWRITEBYTECODE": "1",
         }
+        if c.provider == "azure":
+            env = {
+                "APP_ENVIRONMENT": "production",
+                "DATABASE_URL": c.worker_database_url,
+                "SNAPSHOT_ROOT": "/work/snapshots",
+                "AI_OCI_NONCE": nonce,
+                "AI_OCI_START_SECRET": secret,
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "AI_AZURE_GATEWAY_URL": c.egress_gateway_url,
+                "AZURE_AI_FOUNDRY_ENDPOINT": c.azure_endpoint,
+                "AZURE_AI_BILLING_PROFILE": c.azure_billing_profile,
+            }
+            return env
         if c.egress_gateway_url:
             env["AI_OPENAI_GATEWAY_URL"] = c.egress_gateway_url  # no API key ever enters a Worker
         return env
 
     def _command(self, job_id):
+        if self.config.provider == "azure":
+            return [
+                "-m",
+                "app.services.ai_worker",
+                "--azure-oci",
+                "--job-id",
+                job_id,
+                "--worker-id",
+                job_id,
+            ]
         if self.config.entry == "probe":
             return ["-m", "app.services.ai_oci_probe", "--action", self.config.probe_action]
         return [
@@ -498,7 +541,12 @@ class Broker:
             wanted.add(("bind", str(snapshot), f"/work/snapshots/{snapshot.name}", True))
         env = dict(e.split("=", 1) for e in conf.get("Env") or [])
         fixed = self._expected_env(
-            supervisor, job_id, nonce, env.get("AI_TEST_OCI_START_SECRET", "")
+            supervisor,
+            job_id,
+            nonce,
+            env.get(
+                "AI_OCI_START_SECRET" if c.provider == "azure" else "AI_TEST_OCI_START_SECRET", ""
+            ),
         )
         options = host.get("SecurityOpt") or []
         seccomp = [o[len("seccomp=") :] for o in options if o.startswith("seccomp=")]
@@ -557,6 +605,7 @@ class Broker:
     def op_runtime(self, supervisor, request, row):
         return {
             "runtime_id": self.runtime_id,
+            "provider": self.config.provider,
             "image_id": self.config.image_id,
             "image_digest": self.config.image_digest,  # manifest digest (or None): NOT the content ID
             "image_digest_verified": self.digest_verified,
@@ -648,7 +697,14 @@ class Broker:
         info = self._checked(supervisor, row, request)
         job_id, cid, nonce = request["job_id"], request["container_id"], row["oci_nonce"]
         env = dict(e.split("=", 1) for e in (info.get("Config") or {}).get("Env") or [])
-        secret_hash = hashlib.sha256(env.get("AI_TEST_OCI_START_SECRET", "").encode()).hexdigest()
+        secret_hash = hashlib.sha256(
+            env.get(
+                "AI_OCI_START_SECRET"
+                if self.config.provider == "azure"
+                else "AI_TEST_OCI_START_SECRET",
+                "",
+            ).encode()
+        ).hexdigest()
         state = info.get("State") or {}
         if (
             row["oci_phase"] != "REGISTERED"
@@ -656,7 +712,8 @@ class Broker:
             or row["oci_image_id"] != self.config.image_id
             or row["oci_runtime_id"] != self.runtime_id
             or row["oci_start_hash"] != secret_hash
-            or env.get("AI_TEST_OCI_NONCE") != nonce
+            or env.get("AI_OCI_NONCE" if self.config.provider == "azure" else "AI_TEST_OCI_NONCE")
+            != nonce
             or state.get("Status") != "created"  # never started before approval
             or self._policy_violations(info, supervisor, job_id, nonce, self._snapshot_file(row))
         ):

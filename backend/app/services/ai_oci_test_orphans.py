@@ -36,8 +36,16 @@ _FIELDS = (
 
 class OCIOrphanRecovery:
     def __init__(
-        self, factory, docker: Path | None, image="module-guard-api:latest", runtime_for=None
+        self,
+        factory,
+        docker: Path | None,
+        image="module-guard-api:latest",
+        runtime_for=None,
+        provider="test-fake",
     ):
+        if provider not in {"test-fake", "azure"} or (provider == "azure" and runtime_for is None):
+            raise ValueError("Unsupported OCI recovery provider.")
+        self.provider = provider
         self.factory, self.docker, self.image = factory, docker, image
         self.runtime_for = runtime_for or self._direct_runtime
 
@@ -58,7 +66,7 @@ class OCIOrphanRecovery:
                     AIWorkerJob.status == "QUEUED",
                     AIWorkerJob.oci_phase == "INTENT",
                     AIWorkerJob.oci_container_id.is_(None),
-                    runs.c.provider == "test-fake",
+                    runs.c.provider == self.provider,
                 )
             ).all()
             return [({k: getattr(j, k) for k in _FIELDS}, bool(expired)) for j, expired in rows]
