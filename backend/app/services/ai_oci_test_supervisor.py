@@ -34,6 +34,7 @@ def recover_once(
     crash_before_cleanup=False,
     crash_after_exit_evidence=False,
     runtime_for=None,
+    provider="test-fake",
 ):
     """Read registered OCI jobs; never start or redispatch a model request."""
     with factory() as session:
@@ -43,7 +44,7 @@ def recover_once(
             .where(
                 AIWorkerJob.oci_container_id.is_not(None),
                 AIWorkerJob.status.in_(["QUEUED", "RUNNING"]),
-                runs.c.provider == "test-fake",
+                runs.c.provider == provider,
             )
         ).all()
         jobs = [
@@ -152,11 +153,18 @@ def run(
     idle_exit_seconds=None,
     crash_before_cleanup=False,
     crash_after_exit_evidence=False,
+    provider="test-fake",
 ):
     # Exactly one runtime boundary: a direct Docker path (legacy test layer) or a broker client.
     if (broker is None) == (docker is None) or (launch and broker is None):
         raise ValueError("Docker 경로와 브로커 중 정확히 하나를 지정해야 합니다.")
-    if settings.app_environment != "test" or (docker is not None and not docker.is_absolute()):
+    if provider not in {"test-fake", "azure"}:
+        raise ValueError("Unsupported OCI provider.")
+    if (
+        (provider == "test-fake" and settings.app_environment != "test")
+        or (provider == "azure" and (broker is None or docker is not None))
+        or (docker is not None and not docker.is_absolute())
+    ):
         raise ValueError("OCI Supervisor는 테스트 환경에서만 사용할 수 있습니다.")
     if not 0.05 <= poll_seconds <= 5 or (
         idle_exit_seconds is not None and not 0.1 <= idle_exit_seconds <= 30
@@ -167,8 +175,8 @@ def run(
     runtime_for = (
         (lambda job: broker if job["oci_test_owner"] == broker.owner else None) if broker else None
     )
-    orphans = OCIOrphanRecovery(factory, docker, runtime_for=runtime_for)
-    launcher = OCILauncher(factory, broker) if launch else None
+    orphans = OCIOrphanRecovery(factory, docker, runtime_for=runtime_for, provider=provider)
+    launcher = OCILauncher(factory, broker, provider=provider) if launch else None
     try:
         while not stop.is_set():
             # Orphan discovery runs first, from the first poll (i.e. at Supervisor start), so a
@@ -182,6 +190,7 @@ def run(
                     crash_before_cleanup=crash_before_cleanup,
                     crash_after_exit_evidence=crash_after_exit_evidence,
                     runtime_for=runtime_for,
+                    provider=provider,
                 )
                 or pending_intents
                 or launched

@@ -21,8 +21,12 @@ type Run = {
   id: string;
   status: string;
   model: string;
+  provider?: string;
   report: {
     summary: string;
+    analysis_mode?: string;
+    rejected_count?: number;
+    rejected_reasons?: Record<string, number>;
     risks: Risk[];
     events: string[];
     tool_calls: string[];
@@ -286,7 +290,23 @@ export function AiAnalysisPanel({
       )}
       {run?.report && (
         <div className="space-y-3">
+          <p>
+            실행 방식:{" "}
+            {run.report.analysis_mode ??
+              (run.provider === "mock" ? "MOCK" : "확인되지 않음")}
+          </p>
           <p>{run.report.summary}</p>
+          {run.report.rejected_count !== undefined && (
+            <p>근거 검증에서 제외된 위험: {run.report.rejected_count}건</p>
+          )}
+          {run.report.rejected_reasons &&
+            Object.entries(run.report.rejected_reasons).map(
+              ([reason, count]) => (
+                <p key={reason}>
+                  제외 사유: {reason} · {count}건
+                </p>
+              ),
+            )}
           <p>분석 단계: {run.report.events.join(" → ")}</p>
           <p>도구: {run.report.tool_calls.join(", ") || "없음"}</p>
           <p>근거 검증은 취약점의 존재를 확정하지 않습니다.</p>

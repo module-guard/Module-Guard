@@ -22,6 +22,7 @@ import socket
 import ssl
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
 
 DEFAULT_ALLOWED = {("POST", "/v1/responses"), ("POST", "/v1/responses/input_tokens")}
 _EXTRA_BLOCKED = [
@@ -51,16 +52,28 @@ def address_allowed(text: str) -> bool:
 
 class Policy:
     def __init__(self, env=os.environ):
-        self.host = env.get("GW_UPSTREAM_HOST", "")
+        self.azure = env.get("GW_PROVIDER") == "azure"
+        if self.azure:
+            from app.ai.provider import azure_base_url
+
+            self.host = urlsplit(azure_base_url(env.get("AZURE_AI_FOUNDRY_ENDPOINT", ""))).hostname
+        else:
+            self.host = env.get("GW_UPSTREAM_HOST", "")
         self.port = int(env.get("GW_UPSTREAM_PORT", "443"))
-        self.allowed = DEFAULT_ALLOWED
+        self.allowed = {("POST", "/openai/v1/responses")} if self.azure else DEFAULT_ALLOWED
         self.timeout = float(env.get("GW_TIMEOUT", "10"))
         self.max_request = int(env.get("GW_MAX_REQUEST", str(1 << 20)))
         self.max_response = int(env.get("GW_MAX_RESPONSE", str(4 << 20)))
         self.ca_file = env.get("GW_CA_FILE") or None  # test CA for the fake upstream only
         self.allow_private = env.get("GW_ALLOW_PRIVATE_UPSTREAM") == "1"  # test-only escape hatch
         key_file = env.get("GW_API_KEY_FILE")
-        self.api_key = open(key_file).read().strip() if key_file else env.get("GW_API_KEY", "")
+        self.api_key = (
+            open(key_file).read().strip()
+            if key_file
+            else env.get("AZURE_AI_FOUNDRY_API_KEY" if self.azure else "GW_API_KEY", "")
+        )
+        if self.azure and (self.port != 443 or self.allow_private or self.ca_file):
+            raise SystemExit("invalid Azure gateway policy")
         if not self.host or not self.api_key:
             raise SystemExit("gateway needs an upstream host and an API key (file preferred)")
 
@@ -103,7 +116,7 @@ def forward(policy: Policy, path: str, body: bytes):
         connection.request(
             "POST", path, body,
             {"Content-Type": "application/json", "Accept": "application/json",
-             "Authorization": f"Bearer {policy.api_key}", "User-Agent": "module-guard-egress/1"},
+             **({"api-key": policy.api_key} if policy.azure else {"Authorization": f"Bearer {policy.api_key}"}), "User-Agent": "module-guard-egress/1"},
         )  # fmt: skip
         response = connection.getresponse()
         if 300 <= response.status < 400:

@@ -494,3 +494,56 @@ def test_worker_has_exactly_one_route_out_and_it_is_the_gateway(
             except Exception:
                 pass
         shutil.rmtree(certs, ignore_errors=True)
+
+
+def test_azure_gateway_transport_is_pinned_and_strips_credentials():
+    seen = []
+
+    def record(request):
+        seen.append(request)
+        return httpx.Response(200, json={"status": "completed"})
+
+    transport = GatewayTransport(
+        "http://mg-egress:8080",
+        azure_endpoint="https://example.openai.azure.com",
+        inner=httpx.MockTransport(record),
+    )
+    transport.handle_request(
+        httpx.Request(
+            "POST",
+            "https://example.openai.azure.com/openai/v1/responses",
+            headers={"api-key": "worker-secret", "Cookie": "private"},
+            json={},
+        )
+    )
+    assert seen[0].url.path == "/openai/v1/responses"
+    assert "api-key" not in seen[0].headers and "cookie" not in seen[0].headers
+    for url in (
+        "https://other.openai.azure.com/openai/v1/responses",
+        "https://example.openai.azure.com/openai/v1/responses?bad=1",
+        "https://example.openai.azure.com/openai/v1/models",
+    ):
+        with pytest.raises(EgressDenied):
+            transport.handle_request(httpx.Request("POST", url))
+
+
+def test_azure_gateway_policy_requires_fixed_https_host():
+    policy = gateway.Policy(
+        {
+            "GW_PROVIDER": "azure",
+            "AZURE_AI_FOUNDRY_ENDPOINT": "https://example.openai.azure.com",
+            "AZURE_AI_FOUNDRY_API_KEY": "example-key",
+        }
+    )
+    assert policy.host == "example.openai.azure.com"
+    assert policy.allowed == {("POST", "/openai/v1/responses")}
+    assert policy.azure
+    with pytest.raises(SystemExit):
+        gateway.Policy(
+            {
+                "GW_PROVIDER": "azure",
+                "AZURE_AI_FOUNDRY_ENDPOINT": "https://example.openai.azure.com",
+                "AZURE_AI_FOUNDRY_API_KEY": "example-key",
+                "GW_ALLOW_PRIVATE_UPSTREAM": "1",
+            }
+        )

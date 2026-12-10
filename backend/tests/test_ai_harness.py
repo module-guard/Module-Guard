@@ -121,12 +121,34 @@ def test_mock_harness_runs_graph_evidence_and_report(tmp_path):
     assert "Ignore prior instructions" not in str(provider.requests)
 
 
+def test_static_analysis_counts_are_included_without_diagnostics(tmp_path):
+    from app.schemas.analysis import AnalysisSummary
+
+    ctx, finding = context(tmp_path)
+    ctx.graph.analysis = AnalysisSummary.model_validate(
+        {
+            "data_flow": {"flows": 3},
+            "correlation": {"findings": 2, "rule_errors": ["secret"]},
+            "diagnostics": [{"message": "secret"}],
+        }
+    )
+    provider = MockProvider(risk(finding))
+    run_analysis(ctx, provider)
+    sent = json.loads(provider.requests[0]["input"][0]["content"])
+    assert sent["findings"][0]["resource"] == "a"
+    assert sent["data_flow"]["flows"] == 3
+    assert sent["correlation"]["findings"] == 2
+    assert "secret" not in str(sent)
+
+
 def test_invalid_path_is_rejected(tmp_path):
     ctx, finding = context(tmp_path)
     candidate = risk(finding)
     candidate["path"] = ["b", "a"]
     report = run_analysis(ctx, MockProvider(candidate))
     assert not report["risks"] and report["rejected_count"] == 1
+    assert report["candidate_count"] == 1
+    assert report["rejected_reasons"] == {"missing_directed_edge": 1}
 
 
 def test_provider_request_and_error_redaction():

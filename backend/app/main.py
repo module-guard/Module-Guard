@@ -73,6 +73,12 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        from app.services.ai_azure_supervisor import AzureSupervisor
+
+        azure_supervisor = AzureSupervisor.from_env(settings)
+        if azure_supervisor is not None:
+            app.state.ai_azure_executor = azure_supervisor
+            azure_supervisor.start()
         if ai_mock_provider_factory is not None:
             app.state.ai_mock_executor = MockAIExecutor(
                 factory, service.snapshot_store, ai_mock_provider_factory
@@ -109,6 +115,8 @@ def create_app(
             yield
         finally:
             purge_task.cancel()
+            if azure_supervisor is not None:
+                await run_in_threadpool(azure_supervisor.close)
             if hasattr(app.state, "ai_mock_executor"):
                 await run_in_threadpool(app.state.ai_mock_executor.close)
             await run_in_threadpool(app.state.dispatcher.close)

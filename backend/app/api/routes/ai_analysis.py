@@ -105,6 +105,47 @@ def start(
             ) from None
         response.headers["Location"] = f"/api/scans/{scan_id}/ai-analyses/{run_id}"
         return {"id": run_id, "job_id": job_id, "status": status, "mode": "FAKE_HTTP_TEST_ONLY"}
+    azure_executor = getattr(request.app.state, "ai_azure_executor", None)
+    try:
+        azure_ready = azure_executor is not None and azure_executor.ready()
+    except Exception:
+        azure_ready = False
+    if azure_ready:
+        from app.ai.provider import OpenAIConfig, ProviderError
+        from app.services.ai_budget import BudgetError
+        from app.services.ai_oci_submission import SubmissionConflict, SubmissionQuota, submit_azure
+
+        try:
+            config = OpenAIConfig.from_env()
+            if config.flavor != "azure":
+                raise ProviderError("Azure 모델이 설정되지 않았습니다.")
+            with request.app.state.session_factory.begin() as transaction:
+                run_id, job_id, status = submit_azure(
+                    transaction,
+                    request.app.state.settings,
+                    user.id,
+                    scan_id,
+                    idempotency_key,
+                    config.model,
+                )
+        except SubmissionConflict:
+            raise HTTPException(
+                status_code=409, detail="요청 식별자가 다른 분석에 사용되었습니다."
+            ) from None
+        except SubmissionQuota:
+            raise HTTPException(
+                status_code=429, detail="예산 또는 요청 할당량이 부족합니다."
+            ) from None
+        except (BudgetError, ProviderError):
+            raise HTTPException(
+                status_code=503, detail="Azure 분석 설정 또는 예산을 확인할 수 없습니다."
+            ) from None
+        except ValueError:
+            raise HTTPException(
+                status_code=422, detail="요청 또는 검사 데이터가 올바르지 않습니다."
+            ) from None
+        response.headers["Location"] = f"/api/scans/{scan_id}/ai-analyses/{run_id}"
+        return {"id": run_id, "job_id": job_id, "status": status, "mode": "AZURE"}
     executor = getattr(request.app.state, "ai_mock_executor", None)
     if executor is None or request.app.state.settings.app_environment not in {
         "development",

@@ -92,6 +92,12 @@ class BrokerRuntime:
     def runtime_identity(self):
         return self._field(self._call("runtime"), "runtime_id", str, _HEX64)
 
+    def provider(self):
+        provider = self._field(self._call("runtime"), "provider", str)
+        if provider not in {"azure", "test-fake"}:
+            raise IsolationError("unsupported broker provider")
+        return provider
+
     def approved_image_id(self):
         return self._field(self._call("runtime"), "image_id", str, _IMAGE)
 

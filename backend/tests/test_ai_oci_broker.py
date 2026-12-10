@@ -891,3 +891,32 @@ def test_broker_output_never_contains_key_material_or_secrets(broker):
     import re
 
     assert not re.search(r"[0-9a-f]{40,}", log)  # no key, secret, hash or container ID either
+
+
+def test_azure_broker_requires_isolated_fixed_configuration(tmp_path):
+    base = {
+        "socket": "/tmp/x.sock",
+        "docker": "/usr/local/bin/docker",
+        "image_id": "sha256:" + "a" * 64,
+        "database_url": "postgresql+psycopg://x/y",
+        "worker_database_url": "postgresql+psycopg://x/y",
+        "network": "mg-ai48-net",
+        "snapshot_root": str(tmp_path),
+        "seccomp_profile": str(SECCOMP),
+        "user": "1000",
+        "supervisors": {str(uuid4()): "ab" * 32},
+        "provider": "azure",
+        "azure_endpoint": "https://example.openai.azure.com",
+        "azure_billing_profile": "koreacentral-global-standard-2026-03-01",
+        "egress_gateway_url": "http://mg-egress:8080",
+    }
+    assert BrokerConfig(base).provider == "azure"
+    for change in (
+        {"azure_endpoint": "http://169.254.169.254"},
+        {"egress_gateway_url": None},
+        {"azure_billing_profile": "unknown"},
+        {"allow_code_mount": True},
+        {"entry": "probe", "allow_probe": True},
+    ):
+        with pytest.raises(BrokerError):
+            BrokerConfig({**base, **change})

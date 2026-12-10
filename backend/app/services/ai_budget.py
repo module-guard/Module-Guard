@@ -5,6 +5,7 @@ The caller must enforce aggregate token limits and truthfully report whether a
 request was definitely not sent; an ambiguous request must be settled UNKNOWN.
 """
 
+import os
 from dataclasses import dataclass
 from datetime import date
 from uuid import UUID, uuid4
@@ -41,10 +42,28 @@ PRICES = {
 }
 
 
+# Azure Retail Prices API: Korea Central, gpt-oss-120B Global Standard, effective 2026-03-01.
+# This fixed review deadline is conservative; it does not claim the price expires on that date.
+AZURE_PROFILE = "koreacentral-global-standard-2026-03-01"
+AZURE_PRICE = Price(15, 60, 131072, 131072, AZURE_PROFILE, date(2026, 12, 31))
+
+
+def price_for(model: str) -> Price | None:
+    if model == "gpt-oss-120b":
+        return AZURE_PRICE if os.getenv("AZURE_AI_BILLING_PROFILE") == AZURE_PROFILE else None
+    return PRICES.get(model)
+
+
+def booked_price(model: str, version: str) -> Price | None:
+    # Previously booked work must remain settleable even after configuration or expiry changes.
+    price = AZURE_PRICE if model == "gpt-oss-120b" else PRICES.get(model)
+    return price if price is not None and price.version == version else None
+
+
 def estimate(
     model: str, input_tokens: int, output_tokens: int, *, today: date | None = None
 ) -> int:
-    price = PRICES.get(model)
+    price = price_for(model)
     if price is None or (today or date.today()) > price.expires:
         raise BudgetError("지원되거나 유효한 모델 가격이 없습니다.")
     if (
@@ -140,7 +159,7 @@ class AIBudgetService:
                         run_id=str(run_id),
                         request_key=request_key,
                         model=model,
-                        price_version=PRICES[model].version,
+                        price_version=price_for(model).version,
                         input_limit=input_limit,
                         output_limit=output_limit,
                         reserved_amount=amount,
@@ -253,8 +272,8 @@ class AIBudgetService:
                 ):
                     raise BudgetError("사용량을 확인할 수 없습니다. 예약을 유지하세요.")
                 # Preserve the booked rate even if the allowlist later expires.
-                price = PRICES.get(record.model)
-                if price is None or price.version != record.price_version:
+                price = booked_price(record.model, record.price_version)
+                if price is None:
                     raise BudgetError("예약 당시 가격을 확인할 수 없습니다.")
                 charge = (
                     input_used * price.input_rate + output_used * price.output_rate + 99

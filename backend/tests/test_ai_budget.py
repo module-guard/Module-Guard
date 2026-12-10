@@ -249,3 +249,35 @@ def test_concurrent_settlement_charges_only_once(budget):
         assert sorted(pool.map(settle_once, range(2))) == ["denied", "settled"]
     state = budget.usage(owner)
     assert state["spent"] == 20 and state["reserved"] == 0 and state["active"] == 0
+
+
+def test_azure_price_requires_explicit_confirmed_profile(monkeypatch):
+    monkeypatch.delenv("AZURE_AI_BILLING_PROFILE", raising=False)
+    with pytest.raises(BudgetError):
+        estimate("gpt-oss-120b", 1000, 1000, today=date(2026, 12, 10))
+    monkeypatch.setenv("AZURE_AI_BILLING_PROFILE", "koreacentral-global-standard-2026-03-01")
+    assert estimate("gpt-oss-120b", 1000, 1000, today=date(2026, 12, 10)) == 750
+    with pytest.raises(BudgetError):
+        estimate("gpt-oss-120b", 1000, 1000, today=date(2027, 1, 1))
+
+
+def test_azure_booking_can_settle_when_profile_is_removed(budget, monkeypatch):
+    owner = uuid4()
+    monkeypatch.setenv("AZURE_AI_BILLING_PROFILE", "koreacentral-global-standard-2026-03-01")
+    budget.create_account(owner, budget_limit=1000, request_limit=2, active_limit=1)
+    run_id = create_run(budget, owner, model="gpt-oss-120b")
+    reservation = budget.reserve(
+        owner_id=owner,
+        run_id=run_id,
+        request_key="one",
+        model="gpt-oss-120b",
+        input_limit=1000,
+        output_limit=1000,
+    )
+    budget.mark_dispatched(owner_id=owner, reservation_id=reservation)
+    monkeypatch.delenv("AZURE_AI_BILLING_PROFILE")
+    budget.settle(
+        owner_id=owner, reservation_id=reservation, outcome="KNOWN", input_used=500, output_used=200
+    )
+    assert budget.usage(owner)["spent"] == 195
+    assert budget.usage(owner)["active"] == 0

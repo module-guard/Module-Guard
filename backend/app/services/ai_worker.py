@@ -271,15 +271,134 @@ def run_test_job(
         factory.kw["bind"].dispose()
 
 
+def run_azure_job(settings, job_id: UUID, worker_id: UUID) -> bool:
+    """Run one attested OCI job through a fixed egress gateway and fenced budget."""
+    from app.ai.provider import OpenAIConfig, OpenAIProvider, azure_base_url
+    from app.services.ai_oci_egress import GatewayTransport
+
+    gateway_url = os.getenv("AI_AZURE_GATEWAY_URL")
+    endpoint = os.getenv("AZURE_AI_FOUNDRY_ENDPOINT")
+    nonce = os.getenv("AI_OCI_NONCE")
+    secret = os.environ.pop("AI_OCI_START_SECRET", None)
+    if not all((gateway_url, endpoint, nonce, secret)):
+        raise ValueError("Azure OCI 작업 설정이 없습니다.")
+    base_url = azure_base_url(endpoint)
+    factory = create_session_factory(settings.database_url)
+    leases = AILeaseStore(factory)
+    stop = Event()
+    heartbeat = None
+    try:
+        token = leases.claim_attested(
+            job_id,
+            worker_id,
+            secret=secret,
+            nonce=UUID(nonce),
+            container_prefix=socket.gethostname(),
+            ttl=120,
+        )
+        with factory() as session:
+            job = session.get(AIWorkerJob, str(job_id))
+            row = (
+                session.execute(
+                    select(runs).where(
+                        runs.c.id == job.run_id,
+                        runs.c.owner_id == job.owner_id,
+                        runs.c.provider == "azure",
+                        runs.c.model == "gpt-oss-120b",
+                    )
+                )
+                .mappings()
+                .one()
+            )
+            owner, run_id, reservation = (
+                UUID(job.owner_id),
+                UUID(job.run_id),
+                UUID(job.reservation_id),
+            )
+            context = load_context(
+                session,
+                UUID(row["scan_id"]),
+                owner,
+                SnapshotStore(settings.snapshot_root, settings.max_snapshot_size_mb * 1024**2),
+            )
+            if (
+                str(context.version_id) != row["version_id"]
+                or context.digest != row["source_digest"]
+            ):
+                raise ValueError("검사 입력이 변경됐습니다.")
+            session.expunge_all()
+
+        def maintain():
+            while not stop.wait(1):
+                try:
+                    if leases.get(owner, job_id)["cancel_requested"]:
+                        os.kill(os.getpid(), signal.SIGTERM)
+                        return
+                    leases.heartbeat(job_id, worker_id, token, ttl=120)
+                except Exception:
+                    stop.set()
+                    return
+
+        heartbeat = Thread(target=maintain, daemon=True, name="ai-azure-heartbeat")
+        heartbeat.start()
+        provider = OpenAIProvider(
+            OpenAIConfig(
+                model="gpt-oss-120b",
+                api_key="gateway-only",
+                retries=0,
+                base_url=base_url,
+                flavor="azure",
+            ),
+            transport=GatewayTransport(gateway_url, azure_endpoint=endpoint),
+        )
+        started = time.monotonic()
+
+        def fence(session):
+            return lease_condition(session, job_id, worker_id, token, owner, reservation)
+
+        def finalize(report):
+            report["analysis_mode"] = "AZURE"
+            leases.finish_result(
+                job_id, worker_id, token, report, int((time.monotonic() - started) * 1000)
+            )
+
+        run_budgeted_analysis(
+            context,
+            provider,
+            AIBudgetService(factory),
+            owner,
+            reservation,
+            run_id=run_id,
+            fence=fence,
+            finalize=finalize,
+            timeout=60,
+        )
+        return True
+    finally:
+        stop.set()
+        if heartbeat is not None:
+            heartbeat.join(timeout=2)
+        factory.kw["bind"].dispose()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--test-fake", action="store_true")
+    parser.add_argument("--azure-oci", action="store_true")
     parser.add_argument("--test-openai-http", action="store_true")
     parser.add_argument("--job-id", type=UUID)
     parser.add_argument("--worker-id", type=UUID)
     args = parser.parse_args()
+    if args.azure_oci:
+        if args.test_fake or args.test_openai_http or not args.job_id or not args.worker_id:
+            parser.error("Azure OCI 작업에는 job-id와 worker-id가 필요합니다.")
+        try:
+            return 0 if run_azure_job(Settings(), args.job_id, args.worker_id) else 1
+        except Exception:
+            print("Azure OCI 작업이 실패했습니다.", file=sys.stderr)
+            return 1
     if not args.test_fake:
-        parser.error("실제 Provider Worker는 아직 활성화되지 않았습니다.")
+        parser.error("실행 모드를 지정하십시오.")
 
     def terminate(_signum, _frame):
         raise SystemExit(2)
