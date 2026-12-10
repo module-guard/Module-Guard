@@ -18,12 +18,19 @@ pytestmark = pytest.mark.postgres
 
 @pytest.fixture
 def sessions():
-    url = os.getenv("AZURE_LOCAL_TEST_DATABASE_URL")
+    url = os.getenv("TEST_DATABASE_URL") or os.getenv("AZURE_LOCAL_TEST_DATABASE_URL")
     if not url:
         pytest.skip("isolated PostgreSQL not configured")
     parsed = make_url(url)
-    if parsed.host != "127.0.0.1" or parsed.port != 55477 or parsed.database != "mg_azure_ai_local":
-        raise RuntimeError("only isolated local test database is allowed")
+    if (
+        parsed.get_backend_name() != "postgresql"
+        or parsed.host != "127.0.0.1"
+        or not (
+            parsed.database == "mg_ai_test_unified"
+            or (parsed.database == "mg_azure_ai_local" and parsed.port == 55477)
+        )
+    ):
+        raise RuntimeError("only an explicitly isolated loopback test database is allowed")
     schema = "azure_test_" + uuid4().hex
     admin = create_engine(url)
     with admin.begin() as connection:
