@@ -13,6 +13,8 @@ live public repository through the browser
 use tab: fill the form, get code, download a zip that terraform accepts
 live: terraform-aws-vpc downloads into a tree that passes init and validate
 live: terraform-aws-eks downloads into a tree that passes init and validate
+# Paid real-model call on a local OCI stack (AI_AZURE_LOCAL_E2E); CI has no Azure key.
+Azure analysis reaches the UI and survives reload
 # Need a hand-prepared scan id (GRAPH_AUDIT_SCAN_ID); never set in CI.
 existing VPC scan: full flow count and grouped attribute edges
 large dependency graph remains navigable without dropping nodes or edges
